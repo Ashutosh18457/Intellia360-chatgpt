@@ -74,6 +74,8 @@ model User {
   dailyQuizAttempts   DailyQuizAttempt[]
   notifications       Notification[]
   auditLogs           AuditLog[]
+  skillMastery        SkillMastery[]
+  quizSessions        QuizSession[]
 
   @@index([role])
   // Admin user list: filter by role + exclude deleted, ordered by createdAt.
@@ -309,6 +311,65 @@ model DailyQuizAttempt {
   @@index([userId])
   @@index([dateKey])
   @@map("daily_quiz_attempts")
+}
+
+// ─── Adaptive Learning ────────────────────────────────────────────────────────
+// Per-student, per-grade evidence for one question-bank skill (the bank's
+// `topic` tag, e.g. "fractions"). The mastery score is recomputed from this
+// evidence on every read (src/lib/adaptive/mastery.ts), so a policy change
+// needs no data migration; `masteryScore` is only a snapshot for queries.
+//
+// Rows are written only inside the transaction that records a graded,
+// idempotent submission (quiz session or daily quiz), guarded by `version`
+// (optimistic concurrency) so concurrent submissions cannot lose an update.
+
+model SkillMastery {
+  id              String    @id @default(uuid()) @map("_id")
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  grade           String
+  skill           String
+  attempts        Int       @default(0)
+  correct         Int       @default(0)
+  recent          Json                          // last N graded responses: [{ q, c, d, at, s }]
+  difficultyLevel Float     @default(1.75)      // 1 easy … 3 hard; the next quiz is pitched here
+  masteryScore    Int?                          // snapshot at last update; null = insufficient data
+  lastPracticedAt DateTime?
+  version         Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([userId, grade, skill])
+  @@index([userId, grade])
+  @@map("skill_mastery")
+}
+
+// One served quiz. The question ids are fixed server-side when the quiz is
+// served, so grading never trusts the browser's idea of what was asked, and a
+// session can be submitted exactly once: a retried or concurrent submit gets
+// the stored `result` back instead of a second reward.
+
+model QuizSession {
+  id          String    @id @default(uuid()) @map("_id")
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  grade       String
+  quizId      String                          // "practice-<lessonId>" | "adaptive" | "adaptive-<skill>"
+  mode        String                          // "practice" | "adaptive"
+  focusSkill  String?
+  targetLevel Float?
+  questionIds String[]
+  status      String    @default("OPEN")      // OPEN | SUBMITTED
+  answers     Json?
+  result      Json?                           // the graded response, replayed on retry
+  expiresAt   DateTime
+  submittedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  // Maintenance sweep of abandoned sessions.
+  @@index([status, expiresAt])
+  @@map("quiz_sessions")
 }
 
 // ─── Rate Limit Record ────────────────────────────────────────────────────────

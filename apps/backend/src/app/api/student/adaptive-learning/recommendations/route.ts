@@ -1,0 +1,44 @@
+/**
+ * GET /api/student/adaptive-learning/recommendations[?limit=3]
+ *
+ * The signed-in student's recommended next activities, most urgent first,
+ * each with a plain-language reason.
+ */
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { requireStudentSession } from "@/lib/student/require-student-session";
+import { getAdaptiveOverview } from "@/lib/adaptive/service";
+import type { AuthResponse } from "@intellia360/shared/types/auth";
+import type { RecommendationsResponse } from "@intellia360/shared/types/api/adaptive-learning";
+
+const QuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(20).optional(),
+});
+
+export async function GET(request: NextRequest) {
+  const { session, errorResponse } = await requireStudentSession();
+  if (errorResponse) return errorResponse;
+
+  const parsed = QuerySchema.safeParse({ limit: request.nextUrl.searchParams.get("limit") ?? undefined });
+  if (!parsed.success) {
+    return NextResponse.json<AuthResponse>(
+      { success: false, message: "limit must be a whole number from 1 to 20" },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const overview = await getAdaptiveOverview(session.userId);
+    const recommendations = overview.recommendations.slice(0, parsed.data.limit ?? overview.recommendations.length);
+    return NextResponse.json<AuthResponse<RecommendationsResponse>>(
+      { success: true, message: "OK", data: { grade: overview.grade, status: overview.status, recommendations } },
+      { status: 200, headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (err) {
+    console.error("[student/adaptive-learning/recommendations]", err);
+    return NextResponse.json<AuthResponse>(
+      { success: false, message: "Recommendations are unavailable right now." },
+      { status: 500 }
+    );
+  }
+}
