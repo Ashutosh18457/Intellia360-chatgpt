@@ -31,3 +31,4 @@ backups/
 # frontend: build-time copy of apps/backend/src/data/grades/*/curriculum.json
 # (apps/frontend/scripts/sync-curriculum.mjs)
 apps/frontend/src/data/grades/
+.vscode/s
