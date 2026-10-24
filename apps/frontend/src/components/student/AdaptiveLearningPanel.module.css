@@ -42,6 +42,13 @@
   line-height: 1.5;
 }
 
+.headerAside {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .overall {
   display: flex;
   align-items: center;

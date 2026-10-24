@@ -187,16 +187,21 @@ export default function AdaptiveLearningPanel() {
           </p>
         </div>
 
-        {summary && summary.overallMastery !== null && (
-          <div className={styles.overall}>
-            <span className={styles.overallValue}>{summary.overallMastery}%</span>
-            <span className={styles.overallLabel}>
-              overall
-              <br />
-              mastery
-            </span>
-          </div>
-        )}
+        <div className={styles.headerAside}>
+          {summary && summary.overallMastery !== null && (
+            <div className={styles.overall}>
+              <span className={styles.overallValue}>{summary.overallMastery}%</span>
+              <span className={styles.overallLabel}>
+                overall
+                <br />
+                mastery
+              </span>
+            </div>
+          )}
+          <Link href="/student/adaptive-learning" className={styles.secondaryAction}>
+            Open full dashboard →
+          </Link>
+        </div>
       </div>
 
       {state.status === "loading" && <LoadingState />}

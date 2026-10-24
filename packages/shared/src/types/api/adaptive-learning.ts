@@ -113,6 +113,103 @@ export interface RecommendationsResponse {
   recommendations: Recommendation[];
 }
 
+/* ── Progress (GET /api/student/adaptive-learning/progress) ───────────────── */
+
+export type EvidenceSourceLabel = "adaptive" | "practice" | "daily";
+
+/** Overall mastery at the end of one UTC day. */
+export interface MasteryHistoryPoint {
+  /** "YYYY-MM-DD", UTC — the same day boundary as the daily quiz and streak. */
+  date: string;
+  /** null: nothing measured yet, or the day is before `historyFrom`. */
+  overall: number | null;
+  assessedSkills: number;
+}
+
+/** Graded answers on one UTC day, from quiz sessions and the daily quiz. */
+export interface DailyActivity {
+  date: string;
+  answered: number;
+  correct: number;
+  quizzes: number;
+}
+
+export interface SkillProgress {
+  skill: string;
+  label: string;
+  /** Mastery after each graded quiz still in the stored answer window, oldest first. */
+  points: { at: string; score: number | null }[];
+  /** The most recent answers (up to 10), oldest first. No question content. */
+  recentAnswers: { at: string; correct: boolean; difficulty: DifficultyLabel | null; source: EvidenceSourceLabel }[];
+  /** 1 (easy) – 3 (hard): where the next questions on this topic are pitched. */
+  difficultyLevel: number;
+}
+
+export type QuizHistoryKind = "placement" | "smart" | "topic" | "practice" | "daily";
+
+export interface QuizHistoryItem {
+  id: string;
+  kind: QuizHistoryKind;
+  title: string;
+  submittedAt: string;
+  correct: number;
+  total: number;
+  scorePercent: number;
+  /** Mastery changes the quiz caused; empty for the daily quiz (not stored with it). */
+  mastery: QuizMasteryChange[];
+}
+
+/**
+ * A question answered wrongly and not answered correctly since. Only from
+ * adaptive and daily quizzes, which already showed the answer at submission;
+ * practice quizzes keep their answers hidden.
+ */
+export interface MistakeToReview {
+  questionId: string;
+  skill: string;
+  skillLabel: string;
+  question: string;
+  correctAnswer: string;
+  explanation: string;
+  hint: string | null;
+  missedAt: string;
+  source: EvidenceSourceLabel;
+  practiceHref: string;
+}
+
+/** What GET /api/student/quiz/adaptive will serve next, so the student knows before starting. */
+export interface NextQuizPreview {
+  kind: "diagnostic" | "focused";
+  title: string;
+  reason: string;
+  focusSkill: string | null;
+  focusSkillLabel: string | null;
+  targetDifficulty: DifficultyLabel;
+  /** Planned questions per topic; null skill = any topic. */
+  mix: { skill: string | null; label: string; questions: number }[];
+  href: string;
+}
+
+export interface AdaptiveProgress {
+  grade: string;
+  generatedAt: string;
+  /** Days covered by `masteryHistory` and `activity`, today included. */
+  days: number;
+  /**
+   * Only the most recent answers per topic are stored, so mastery before this
+   * day cannot be rebuilt. null when the whole range is covered.
+   */
+  historyFrom: string | null;
+  masteryHistory: MasteryHistoryPoint[];
+  activity: DailyActivity[];
+  totals: { answered: number; correct: number; quizzes: number; activeDays: number };
+  skills: SkillProgress[];
+  /** Most recent first. */
+  quizzes: QuizHistoryItem[];
+  mistakes: MistakeToReview[];
+  nextQuiz: NextQuizPreview | null;
+}
+
 /* ── Quiz additions ───────────────────────────────────────────────────────── */
 
 /** Present on adaptive quizzes: what was adapted, stated honestly. */

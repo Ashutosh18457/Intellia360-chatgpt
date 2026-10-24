@@ -9,11 +9,26 @@ import { db } from "@/lib/db";
 import { ADAPTIVE_CONFIG, difficultyForLevel, DIFFICULTY_VALUE } from "@/lib/adaptive/config";
 import {
   loadCurriculumGraph,
+  findTopic,
   isTopicCompleted,
   topicsForSkill,
   type CurriculumGraph,
 } from "@/lib/adaptive/curriculum-graph";
 import { computeMastery } from "@/lib/adaptive/mastery";
+import {
+  buildActivity,
+  buildMasteryHistory,
+  buildMistakes,
+  buildQuizHistory,
+  buildSkillProgress,
+  dayRange,
+  overallMastery,
+  previewNextQuiz,
+  PROGRESS_LIMITS,
+  sessionLookback,
+  type DailyAttemptRow,
+  type SubmittedSessionRow,
+} from "@/lib/adaptive/progress";
 import { poolSkills, questionPool, skillCoverage } from "@/lib/adaptive/question-bank";
 import {
   planAutoQuiz,
@@ -31,6 +46,7 @@ import { loadSkillRows, recentlySeenQuestions, toRecord, type SkillMasteryRow } 
 import type { PublicQuiz } from "@/lib/student/practice-quiz";
 import type {
   AdaptiveOverview,
+  AdaptiveProgress,
   QuizAdaptation,
   SkillMasteryView,
 } from "@intellia360/shared/types/api/adaptive-learning";
@@ -143,9 +159,6 @@ export function buildOverview(state: LearnerState): AdaptiveOverview {
   const views = sortSkillViews(state.skills.map((s) => toSkillView(state, s)));
   const assessed = views.filter((v) => v.score !== null);
   const totalResponses = views.reduce((sum, v) => sum + v.evidenceCount, 0);
-  const weight = assessed.reduce((sum, v) => sum + v.evidenceCount, 0);
-  const overallMastery =
-    weight > 0 ? Math.round(assessed.reduce((sum, v) => sum + (v.score ?? 0) * v.evidenceCount, 0) / weight) : null;
 
   const strong = assessed.filter((v) => v.band === "proficient" || v.band === "nearly-proficient");
   const weak = assessed.filter((v) => v.band === "foundational" || v.band === "developing");
@@ -165,7 +178,8 @@ export function buildOverview(state: LearnerState): AdaptiveOverview {
     generatedAt: state.now.toISOString(),
     status,
     summary: {
-      overallMastery,
+      // Shared with the progress history, so today's point always matches.
+      overallMastery: overallMastery(views),
       assessedSkills: assessed.length,
       totalSkills: views.length,
       proficientSkills: assessed.filter((v) => v.band === "proficient").length,
@@ -188,6 +202,66 @@ export function buildOverview(state: LearnerState): AdaptiveOverview {
 
 export async function getAdaptiveOverview(userId: string, now = new Date()): Promise<AdaptiveOverview> {
   return buildOverview(await loadLearnerState(userId, now));
+}
+
+/* ── Progress over time ───────────────────────────────────────────────────── */
+
+/** Upper bound on session rows read for one range — far above a realistic 90 days. */
+const PROGRESS_SESSION_CAP = 500;
+
+export function buildProgress(
+  state: LearnerState,
+  days: number,
+  sessions: SubmittedSessionRow[],
+  daily: DailyAttemptRow[]
+): AdaptiveProgress {
+  const range = dayRange(state.now, days);
+  const byId = new Map(state.rows.map((r) => [r.skill, r]));
+  const records = state.skills.map((s) => ({ skill: s.skill, record: toRecord(byId.get(s.skill)) }));
+
+  const { points, historyFrom } = buildMasteryHistory(records, range, state.now);
+  const lessonTitle = (id: string) => findTopic(state.graph, id)?.title ?? null;
+  const inRange = (iso: string) => iso.slice(0, 10) >= range[0];
+  const history = buildQuizHistory(sessions, daily, lessonTitle).filter((q) => inRange(q.submittedAt));
+  const activity = buildActivity(history, range);
+
+  return {
+    grade: state.grade,
+    generatedAt: state.now.toISOString(),
+    days,
+    historyFrom,
+    masteryHistory: points,
+    activity,
+    totals: {
+      answered: activity.reduce((sum, d) => sum + d.answered, 0),
+      correct: activity.reduce((sum, d) => sum + d.correct, 0),
+      quizzes: activity.reduce((sum, d) => sum + d.quizzes, 0),
+      activeDays: activity.filter((d) => d.answered > 0).length,
+    },
+    skills: state.skills.map((s, i) => buildSkillProgress(s, records[i].record, state.now)),
+    quizzes: history.slice(0, PROGRESS_LIMITS.quizzes),
+    mistakes: buildMistakes(records),
+    nextQuiz: previewNextQuiz(state.skills),
+  };
+}
+
+export async function getAdaptiveProgress(userId: string, days: number, now = new Date()): Promise<AdaptiveProgress> {
+  const state = await loadLearnerState(userId, now);
+  const since = new Date(`${dayRange(now, days)[0]}T00:00:00.000Z`);
+  const [sessions, daily] = await Promise.all([
+    db.quizSession.findMany({
+      where: { userId, grade: state.grade, status: "SUBMITTED", createdAt: { gte: sessionLookback(since) } },
+      orderBy: { createdAt: "desc" },
+      take: PROGRESS_SESSION_CAP,
+      select: { id: true, quizId: true, focusSkill: true, submittedAt: true, createdAt: true, result: true },
+    }),
+    db.dailyQuizAttempt.findMany({
+      where: { userId, grade: state.grade, completedAt: { gte: since } },
+      orderBy: { completedAt: "desc" },
+      select: { id: true, completedAt: true, score: true, questions: true },
+    }),
+  ]);
+  return buildProgress(state, days, sessions, daily);
 }
 
 /* ── Adaptive quizzes ─────────────────────────────────────────────────────── */

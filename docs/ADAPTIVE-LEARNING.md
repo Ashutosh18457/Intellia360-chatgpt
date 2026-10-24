@@ -248,6 +248,7 @@ profile grade is used) and send `Cache-Control: no-store`.
 | `GET /api/student/adaptive-learning` | Overview: summary, skills, strengths, needs-work, recommendations, band policy | 401, 403, 500 |
 | `GET /api/student/adaptive-learning/mastery?skill=<id>` | Skill mastery; `skill` optional | 400 malformed, 404 not in grade |
 | `GET /api/student/adaptive-learning/recommendations?limit=1..20` | Recommendations only | 400 bad limit |
+| `GET /api/student/adaptive-learning/progress?days=7..90` | Progress over time (default 30 days); see §12 | 400 bad days |
 | `GET /api/student/quiz/<quizId>` | Now also `adaptive`, `adaptive-<skill>`; adds `sessionId`, `mode`, `hint`, `difficulty`, `adaptation` | 404 |
 | `POST /api/student/quiz/submit` | Accepts `sessionId`; adds `review`, `mastery`, `nextStep`, `alreadySubmitted` | 400, 404, 409, 410 |
 | `GET /api/teacher/classes/<classId>/mastery` | Class mastery (owner only) | 401, 403, 404 |
@@ -316,7 +317,7 @@ farm a perfect score.
 ## 10. Testing
 
 ```bash
-npm test                 # Vitest, apps/backend — 168 tests
+npm test                 # Vitest, apps/backend — 200 tests
 ```
 
 The suites cover:
@@ -378,3 +379,45 @@ that serialises transactions and rolls them back on error.
 - **Retake economics are unchanged:** every newly served quiz can earn XP, as
   before.
 - The teacher endpoint exists, but the teacher UI is still mock-data based.
+
+---
+
+## 12. Learning dashboard (student)
+
+`/student/adaptive-learning` (sidebar: **Learning Path**; also linked from the
+dashboard panel and the quiz result screen). Code:
+`apps/frontend/src/components/student/adaptive/`.
+
+| Section | Source |
+|---|---|
+| Overall mastery, topic counts, streak, revision due | Overview |
+| Topics that need attention (weakest first, with reasons and the next difficulty) | Overview `skills` |
+| Your next smart quiz (focus topic, question mix, level) | Progress `nextQuiz` |
+| Strengths, time to revise, recommended next steps | Overview |
+| Mastery over time, practice activity (7 / 30 / 90 days, each with a table view) | Progress |
+| Recent quizzes with the mastery change each caused | Progress `quizzes` |
+| Learn from your mistakes (hint, then answer) | Progress `mistakes` |
+| All topics: mastery line, latest answers, difficulty staircase | Overview + Progress `skills` |
+
+### How progress is computed (`lib/adaptive/progress.ts`)
+
+Nothing new is stored; it is all derived from existing records:
+
+- **Mastery over time.** For each day, answers given after that day are
+  removed from each topic's stored window and lifetime counters, and the same
+  `computeMastery` runs on the rest. Today's point therefore always equals the
+  overview's `overallMastery` (same `overallMastery()` helper).
+- **History limit.** A topic keeps only its last 20 answers. Once older ones
+  have been dropped, earlier mastery can't be rebuilt, so days before
+  `historyFrom` are `null` and the chart says where history starts. For an
+  active student that can be as little as 2–3 weeks. A daily snapshot
+  collection would lift this limit.
+- **Activity and quiz history** come from submitted `QuizSession`s and
+  `DailyQuizAttempt`s for the profile grade: the same server-graded sources as
+  mastery. Days are UTC, like the daily quiz and streak.
+- **Mistakes to review**: questions missed in an adaptive or daily quiz and not
+  answered correctly since. Those quizzes already reveal answers on
+  submission; practice-quiz misses are never shown, so practice answers stay
+  hidden.
+- **Next quiz** is `planAutoQuiz`, the planner `/student/quiz/adaptive` itself
+  uses. The served quiz can still differ when the bank is short of questions.
