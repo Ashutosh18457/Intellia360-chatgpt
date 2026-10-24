@@ -641,6 +641,9 @@ export default function StudentQuizPage() {
                   </li>
                 ))}
               </ul>
+              <Link href="/student/adaptive-learning" className="result-progress-link">
+                See all your progress →
+              </Link>
             </section>
           )}
 
