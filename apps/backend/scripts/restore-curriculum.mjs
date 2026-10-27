@@ -224,9 +224,12 @@ async function main() {
   }
 
   /* ── Bulk rehydrate ────────────────────────────────────────────────────── */
+  // `deletedAt: null` alone skips documents that never had the key written —
+  // every first save from the editor — so those edits were dropped from each
+  // new release. Same filter as notDeleted() in src/lib/db-filters.ts.
   const documents = await db.curriculumDocument.findMany({
     where: {
-      ...(INCLUDE_DELETED ? {} : { deletedAt: null }),
+      ...(INCLUDE_DELETED ? {} : { OR: [{ deletedAt: null }, { deletedAt: { isSet: false } }] }),
       ...(GRADE ? { gradeId: GRADE } : {}),
       ...(ONE_PATH ? { path: ONE_PATH } : {}),
     },

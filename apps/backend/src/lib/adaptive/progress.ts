@@ -229,6 +229,11 @@ export function describeQuiz(
   if (quizId.startsWith("adaptive-")) {
     return { kind: "topic", title: `${skillLabel(quizId.slice("adaptive-".length))} practice` };
   }
+  if (quizId.startsWith("test-")) {
+    const testLesson = quizId.slice("test-".length);
+    const title = lessonTitle(testLesson) ?? "Lesson";
+    return { kind: "test", title: /test series$/i.test(title) ? title : `${title} test` };
+  }
   const lessonId = quizId.startsWith("practice-") ? quizId.slice("practice-".length) : "";
   if (!lessonId || lessonId === "1") return { kind: "practice", title: "Mixed practice" };
   return { kind: "practice", title: `${lessonTitle(lessonId) ?? "Lesson"} practice` };
@@ -289,8 +294,8 @@ export function buildActivity(history: QuizHistoryItem[], days: string[]): Daily
 /* ── Mistakes and the next quiz ───────────────────────────────────────────── */
 
 /**
- * Questions missed in an adaptive or daily quiz and not answered correctly
- * since, most recent miss first.
+ * Questions missed in an adaptive quiz, a lesson test or the daily quiz and
+ * not answered correctly since, most recent miss first.
  */
 export function buildMistakes(skills: SkillRecord[], limit: number = PROGRESS_LIMITS.mistakes): MistakeToReview[] {
   const answers = skills
@@ -301,7 +306,7 @@ export function buildMistakes(skills: SkillRecord[], limit: number = PROGRESS_LI
   const revealedMiss = new Map<string, (typeof answers)[number]>();
   for (const a of answers) {
     latest.set(a.item.q, a);
-    if (!a.item.c && (a.item.s === "adaptive" || a.item.s === "daily")) revealedMiss.set(a.item.q, a);
+    if (!a.item.c && (a.item.s === "adaptive" || a.item.s === "daily" || a.item.s === "test")) revealedMiss.set(a.item.q, a);
   }
 
   const out: MistakeToReview[] = [];

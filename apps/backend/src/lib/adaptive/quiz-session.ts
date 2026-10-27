@@ -24,12 +24,13 @@ import { ADAPTIVE_CONFIG } from "@/lib/adaptive/config";
 import { correctOptionId, getQuestion } from "@/lib/adaptive/question-bank";
 import { recordEvidenceSafely, withTransactionRetry, type GradedResponse } from "@/lib/adaptive/store";
 import { lessonIdFromQuizId, xpForScore } from "@/lib/student/practice-quiz";
+import { lessonIdFromTestQuizId } from "@/lib/lesson-test/lesson-test";
 import type {
   QuizReviewItem,
   QuizSubmitResult,
 } from "@intellia360/shared/types/api/adaptive-learning";
 
-export type QuizMode = "practice" | "adaptive";
+export type QuizMode = "practice" | "adaptive" | "test";
 
 type Tx = Pick<Prisma.TransactionClient, "quizSession" | "quizAttempt" | "skillMastery" | "studentProfile">;
 
@@ -125,14 +126,15 @@ export function gradeQuestions(questionIds: string[], answers: Record<string, st
 }
 
 /**
- * What a student sees after submitting. Adaptive quizzes rotate questions and
- * teach from mistakes, so they reveal the explanation and, for misses, the
- * right answer. Practice quizzes serve the same questions on every retry, so —
- * as before — they only say which answers were right.
+ * What a student sees after submitting. Adaptive quizzes and lesson tests
+ * serve new questions on every attempt and teach from mistakes, so they reveal
+ * the explanation and, for misses, the right answer. Practice quizzes serve the
+ * same questions on every retry, so — as before — they only say which answers
+ * were right.
  */
 export function buildReview(mode: QuizMode, graded: GradedQuestion[]): QuizReviewItem[] {
   return graded.map((g) => {
-    if (mode !== "adaptive") return { questionId: g.questionId, isCorrect: g.correct };
+    if (mode === "practice") return { questionId: g.questionId, isCorrect: g.correct };
     return {
       questionId: g.questionId,
       isCorrect: g.correct,
@@ -194,12 +196,16 @@ export async function submitQuizSession(
     return { ok: false, error: { status: 409, message: "This quiz is out of date. Please start it again." } };
   }
 
-  const mode: QuizMode = session.mode === "adaptive" ? "adaptive" : "practice";
+  const mode: QuizMode = session.mode === "adaptive" || session.mode === "test" ? session.mode : "practice";
   const correctAnswers = graded.filter((g) => g.correct).length;
   const scorePercent = Math.round((correctAnswers / graded.length) * 100);
   const xpEarned = xpForScore(scorePercent);
   const lessonId =
-    mode === "adaptive" ? "adaptive-practice" : (lessonIdFromQuizId(session.quizId) ?? "mixed-practice");
+    mode === "adaptive"
+      ? "adaptive-practice"
+      : mode === "test"
+        ? (lessonIdFromTestQuizId(session.quizId) ?? "lesson-test")
+        : (lessonIdFromQuizId(session.quizId) ?? "mixed-practice");
 
   try {
     const result = await withTransactionRetry(() =>

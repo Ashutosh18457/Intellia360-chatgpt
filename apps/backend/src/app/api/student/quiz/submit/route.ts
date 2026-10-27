@@ -12,7 +12,8 @@
  * Without `sessionId` (clients built before sessions existed): the original
  * behaviour — the question set is re-derived from the quiz id and the
  * student's grade. This path never updates mastery, because it cannot tell a
- * retry from a new attempt. Adaptive quizzes always require a session.
+ * retry from a new attempt. Adaptive quizzes and lesson tests always require
+ * a session.
  *
  * `lessonId` in the request body is accepted for the client's convenience but
  * never trusted — it is recomputed here.
@@ -24,6 +25,7 @@ import { db } from "@/lib/db";
 import { gradeQuiz, xpForScore } from "@/lib/student/practice-quiz";
 import { submitQuizSession } from "@/lib/adaptive/quiz-session";
 import { getAdaptiveOverview, isAdaptiveQuizId } from "@/lib/adaptive/service";
+import { isLessonTestQuizId } from "@/lib/lesson-test/lesson-test";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 import type { QuizSubmitResult } from "@intellia360/shared/types/api/adaptive-learning";
 
@@ -83,7 +85,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (isAdaptiveQuizId(quizId)) {
+    if (isAdaptiveQuizId(quizId) || isLessonTestQuizId(quizId)) {
       return fail(400, "This quiz needs a session. Please reload the quiz and try again.");
     }
 
