@@ -2,9 +2,10 @@
  * Copies each grade's curriculum.json from the backend into the frontend
  * before `next dev` / `next build`.
  *
- * The student UI bundles the curriculum at build time
- * (src/context/StudentContext.tsx imports ../data/grades/<grade>/curriculum.json),
- * exactly as it did before the frontend and backend were split. The backend owns
+ * The student UI reads the curriculum from the API (/api/student/curriculum),
+ * which serves what the editor saved. This bundled copy is only its fallback
+ * for when the API can't be reached (src/context/StudentContext.tsx), so it is
+ * the repository's version and can lag behind the editor. The backend owns
  * those files — the editor writes them at runtime and the API reads them — so
  * they live once, in apps/backend/src/data/grades, and this copy is generated
  * (gitignored) rather than committed twice.

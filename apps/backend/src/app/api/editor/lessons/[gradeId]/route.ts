@@ -5,6 +5,10 @@
  * Storage goes through src/lib/content/lesson-store.ts, so on a read-only host
  * the list includes lessons that exist only in the database mirror and a new
  * lesson is stored there instead of failing on the file write.
+ *
+ * A new lesson is also added to the grade's curriculum.json as a topic in the
+ * lesson's chapter (src/lib/content/lesson-curriculum.ts) — without that,
+ * students had no way to reach it.
  */
 import { NextRequest, NextResponse } from "next/server";
 import { requireEditorSession } from "@/lib/editor/require-editor-session";
@@ -21,6 +25,7 @@ import {
   saveLesson,
 } from "@/lib/content/lesson-store";
 import { recordAudit } from "@/lib/audit";
+import { describeCurriculumUpdate, updateCurriculumForLesson } from "@/lib/content/lesson-curriculum";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
 function fail(message: string, status: number) {
@@ -129,10 +134,21 @@ export async function POST(
       request,
     });
 
+    const curriculum = await updateCurriculumForLesson({
+      gradeId,
+      lessonId,
+      lesson,
+      previous: null,
+      actor: { userId: session.userId, email: session.email, role: session.role },
+      request,
+    });
+    const note = describeCurriculumUpdate(curriculum);
+    const created = saved.storedIn === "file" ? "Lesson created." : "Lesson created in the database.";
+
     return NextResponse.json<AuthResponse<typeof lesson>>(
       {
         success: true,
-        message: saved.storedIn === "file" ? "Lesson created" : "Lesson created in the database",
+        message: note ? `${created} ${note}` : created,
         data: lesson,
       },
       { status: 201 }

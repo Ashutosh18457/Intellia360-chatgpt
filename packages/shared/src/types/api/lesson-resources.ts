@@ -59,7 +59,7 @@ export interface ResolvedLessonResources {
   architectureUrl: string | null;
   video: LessonVideoResources;
   eduNotes: EduNotesSource | null;
-  /** Null when no test fits the lesson, or the Editor switched practice off. */
+  /** Null when no test fits the lesson, or its lesson file sets `"test": { "enabled": false }`. */
   test: LessonTestSummary | null;
 }
 

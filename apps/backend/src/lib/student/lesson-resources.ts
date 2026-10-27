@@ -5,7 +5,8 @@
  * the Architecture (interactive lesson) URL, the lesson videos, the EduNotes
  * document and the lesson test (src/lib/lesson-test). Practice links are not
  * resolved here — they stay in the lesson data for the screens that already
- * use them — but the Editor's practice switch also turns the lesson test off.
+ * use them. The test is on whenever it fits the lesson's topic; a lesson file
+ * with `"test": { "enabled": false }` turns it off.
  *
  * Sources, highest precedence first:
  *   1. The lesson's `modules` block — what the Editor saves
@@ -251,7 +252,10 @@ async function loadLesson(lessonId: string, gradeParam: string): Promise<LoadedL
 function lessonTestTopic(loaded: LoadedLesson): LessonTopic | null {
   const { grade, curriculum, topic, lesson, content, ids, title } = loaded;
   if (!title || !(topic || lesson)) return null;
-  if (editorModule(content, "practiceModule")?.enabled === false) return null;
+  // Not tied to the practice module: lessons created in the editor start with
+  // practice off (it needs a link), which would have left them without a test.
+  const testSetting = content?.test;
+  if (testSetting && typeof testSetting === "object" && (testSetting as { enabled?: unknown }).enabled === false) return null;
 
   const chapter = findChapter(curriculum, ids, title);
   return {
