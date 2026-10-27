@@ -8,11 +8,18 @@
  *
  * A grade's pool is its own questions plus the cross-grade "all" bucket,
  * exactly as the existing quizzes define it.
+ *
+ * `getQuestion` also answers for lesson test questions (ids "lt.…"), which
+ * are not in the bank: they are rebuilt from their id (src/lib/lesson-test),
+ * so sessions, grading, mastery and the mistakes list treat them like bank
+ * questions. They are never in a grade's pool.
  */
 import rawBank from "@/data/daily-questions.json";
 import type { DailyQuestion } from "@/lib/streak/questions";
 import { parseDifficulty, type Difficulty } from "@/lib/adaptive/config";
 import { skillLabel } from "@/lib/adaptive/skill-map";
+import { isGeneratedQuestionId } from "@/lib/lesson-test/core";
+import { generatedQuestion } from "@/lib/lesson-test/families";
 
 export interface BankQuestion {
   id: string;
@@ -42,7 +49,22 @@ const BANK: BankQuestion[] = (rawBank as DailyQuestion[]).map(normalise);
 const BY_ID = new Map(BANK.map((q) => [q.id, q]));
 
 export function getQuestion(id: string): BankQuestion | null {
-  return BY_ID.get(id) ?? null;
+  const banked = BY_ID.get(id);
+  if (banked) return banked;
+  if (!isGeneratedQuestionId(id)) return null;
+
+  const q = generatedQuestion(id);
+  if (!q) return null;
+  return {
+    id: q.id,
+    grade: "all",
+    skill: q.skill,
+    difficulty: q.difficulty,
+    questionText: q.questionText,
+    options: q.options,
+    hint: q.hint,
+    explanation: q.explanation,
+  };
 }
 
 /** Same scoping rule as the daily and practice quizzes. */

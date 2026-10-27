@@ -354,8 +354,8 @@ model QuizSession {
   userId      String
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   grade       String
-  quizId      String                          // "practice-<lessonId>" | "adaptive" | "adaptive-<skill>"
-  mode        String                          // "practice" | "adaptive"
+  quizId      String                          // "practice-<lessonId>" | "test-<lessonId>" | "adaptive" | "adaptive-<skill>"
+  mode        String                          // "practice" | "adaptive" | "test"
   focusSkill  String?
   targetLevel Float?
   questionIds String[]

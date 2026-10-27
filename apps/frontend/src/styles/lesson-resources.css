@@ -1,7 +1,7 @@
 /* ============================================================
-   LESSON RESOURCES — topic-wise Videos & EduNotes
-   Scoped to .lesson-resource-*, .lesson-video-* and .edunotes-*
-   class names used only by the lesson screens.
+   LESSON RESOURCES — topic-wise Videos, EduNotes & Test
+   Scoped to .lesson-resource-*, .lesson-video-*, .edunotes-* and
+   .lesson-test-* class names used only by the lesson screens.
 ============================================================ */
 
 /* ---------- Resource switcher ---------- */
@@ -300,10 +300,276 @@
     margin-top: 0;
 }
 
+/* ---------- Lesson test ----------
+   The test's question, option and result styles come from
+   student/quiz/quiz.css; these lay it out inside the lesson screen. Rules
+   that adjust a quiz.css class are scoped under .lesson-test-*, so they win
+   whatever order the two stylesheets load in. */
+
+.lesson-test-intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+    gap: 20px;
+    align-items: start;
+}
+
+.lesson-test-intro-main,
+.lesson-test-tip,
+.lesson-test-panel,
+.lesson-test-bar {
+    background: #ffffff;
+    border-radius: 24px;
+    box-shadow: 0 10px 40px rgba(37, 99, 235, .08);
+}
+
+.lesson-test-intro-main {
+    padding: 32px;
+}
+
+.lesson-test-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: #c2410c;
+    background: rgba(249, 115, 22, .1);
+    border-radius: 999px;
+}
+
+.lesson-test-intro-main h2 {
+    margin: 14px 0 8px;
+    font-size: 28px;
+    font-weight: 800;
+    color: #172554;
+}
+
+.lesson-test-lead {
+    max-width: 640px;
+    margin: 0 0 20px;
+    font-size: 15px;
+    line-height: 1.6;
+    color: #64748b;
+}
+
+.lesson-test-covers {
+    margin-bottom: 22px;
+}
+
+.lesson-test-covers-label {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.lesson-test-covers ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.lesson-test-covers li {
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #3730a3;
+    background: #eef2ff;
+    border-radius: 999px;
+}
+
+.lesson-test-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0 0 24px;
+}
+
+.lesson-test-stats div {
+    padding: 14px;
+    background: #f8faff;
+    border: 1px solid #e6ecfa;
+    border-radius: 14px;
+}
+
+.lesson-test-stats dt {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.lesson-test-stats dd {
+    margin: 4px 0 0;
+    font-size: 20px;
+    font-weight: 800;
+    color: #172554;
+}
+
+.lesson-test-start {
+    min-height: 48px;
+    padding: 0 24px;
+    font-size: 15px;
+}
+
+.lesson-test-tip {
+    padding: 24px;
+}
+
+.lesson-test-tip-icon {
+    font-size: 32px;
+    line-height: 1;
+}
+
+.lesson-test-tip h3 {
+    margin: 10px 0 6px;
+    font-size: 17px;
+    font-weight: 800;
+    color: #172554;
+}
+
+.lesson-test-tip p {
+    margin: 0 0 14px;
+    font-size: 14px;
+    line-height: 1.55;
+    color: #64748b;
+}
+
+.lesson-test-revisit-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.lesson-test-tip .lesson-test-revisit-links {
+    flex-direction: column;
+}
+
+.lesson-video-state-card .lesson-test-revisit-links,
+.lesson-test-revisit .lesson-test-revisit-links {
+    justify-content: center;
+    margin-top: 16px;
+}
+
+.lesson-test-revisit-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #1e293b;
+    text-decoration: none;
+    background: #ffffff;
+    border: 1px solid #dbe3f4;
+    border-radius: 12px;
+    transition: border-color .18s ease, background .18s ease;
+}
+
+.lesson-test-revisit-link:hover {
+    background: #f8faff;
+    border-color: #93c5fd;
+}
+
+.lesson-test-panel .quiz-loading {
+    min-height: 50vh;
+}
+
+/* Taking the test */
+
+.lesson-test-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 22px;
+    margin-bottom: 18px;
+}
+
+.lesson-test-bar-title {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.lesson-test-bar-title strong {
+    font-size: 18px;
+    font-weight: 800;
+    color: #172554;
+    overflow-wrap: anywhere;
+}
+
+/* Test questions carry data and word problems, so they need room to read. */
+.lesson-test-run .question-title {
+    margin-bottom: 24px;
+    font-size: clamp(20px, 2.2vw, 28px);
+    overflow-wrap: anywhere;
+}
+
+.lesson-test-run .option-text {
+    overflow-wrap: anywhere;
+}
+
+.lesson-test-unanswered,
+.lesson-test-submit-error {
+    margin: 14px 0 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: #b45309;
+}
+
+.lesson-test-submit-error {
+    padding: 10px 12px;
+    color: #b91c1c;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 12px;
+}
+
+/* Result */
+
+.lesson-test-result.quiz-result-page {
+    width: min(820px, 100%);
+    margin: 0 auto;
+}
+
+.lesson-test-result .result-actions a {
+    text-decoration: none;
+}
+
+.lesson-test-revisit {
+    text-align: center;
+}
+
+.lesson-test-revisit p {
+    margin: 0;
+    font-size: 14px;
+    color: #64748b;
+}
+
+.lesson-test-review-answer,
+.lesson-test-review-why {
+    display: block;
+    margin-top: 4px;
+}
+
+.lesson-test-review-why {
+    color: #475569;
+}
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 1024px) {
-    .lesson-video-layout {
+    .lesson-video-layout,
+    .lesson-test-intro {
         grid-template-columns: minmax(0, 1fr);
     }
 
@@ -344,5 +610,29 @@
     .lesson-video-state h2,
     .edunotes-state h2 {
         font-size: 20px;
+    }
+
+    .lesson-test-intro-main,
+    .lesson-test-tip {
+        padding: 22px 18px;
+        border-radius: 18px;
+    }
+
+    .lesson-test-intro-main h2 {
+        font-size: 22px;
+    }
+
+    .lesson-test-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .lesson-test-start {
+        width: 100%;
+    }
+
+    .lesson-test-bar {
+        flex-direction: column;
+        align-items: stretch;
+        border-radius: 18px;
     }
 }

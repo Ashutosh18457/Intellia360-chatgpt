@@ -13,6 +13,7 @@ import { useStudent } from "@/context/StudentContext";
 import LessonResourceNav, {
   type LessonResourceKey,
 } from "@/components/student/LessonResourceNav";
+import LessonTest from "@/components/student/LessonTest";
 import type {
   LessonVideoResources,
   StudentLessonResources,
@@ -26,13 +27,13 @@ import { apiFetch, apiUrl } from "@/lib/api";
  * LESSON SCREEN
  * ============================================================
  *
- * The parent shell for every lesson module. Architecture, Videos and
- * EduNotes are switched with ?module= and rendered here from the lesson's
+ * The parent shell for every lesson module. Architecture, Videos, EduNotes
+ * and the Test are switched with ?module= and rendered here from the lesson's
  * own data (/api/student/lesson-resources), so no student route is ever
  * framed inside another.
  */
 
-const LESSON_MODULES: LessonResourceKey[] = ["lesson", "video", "edunotes"];
+const LESSON_MODULES: LessonResourceKey[] = ["lesson", "video", "edunotes", "test"];
 
 /*
  * react-pdf uses browser APIs such as DOMMatrix.
@@ -838,6 +839,27 @@ function StudentLessonContent() {
               lessonId={lessonId}
               grade={grade}
               available={resources.eduNotes.available}
+            />
+          )}
+
+
+          {/* ==================================================
+              TEST MODULE
+          ================================================== */}
+
+          {resources && activeModule === "test" && (
+            <LessonTest
+              key={requestKey}
+              lessonId={lessonId}
+              grade={grade}
+              lessonTitle={resources.title ?? lessonId}
+              // Older API builds have no test field.
+              test={resources.test ?? { available: false }}
+              revisit={{
+                lesson: Boolean(architectureUrl),
+                video: resources.video.videos.length > 0 || Boolean(resources.video.embedUrl),
+                eduNotes: resources.eduNotes.available,
+              }}
             />
           )}
 

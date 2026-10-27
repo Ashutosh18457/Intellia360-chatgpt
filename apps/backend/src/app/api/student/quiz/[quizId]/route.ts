@@ -4,6 +4,10 @@
  * Serves one quiz for the signed-in student's grade:
  *
  *  • practice-<lessonId> — the lesson practice quiz, as before.
+ *  • test-<lessonId>     — the lesson test: fresh questions on the lesson's own
+ *                          topic (src/lib/lesson-test), in the grade given by
+ *                          ?grade= (the lesson screen's grade), else the
+ *                          student's own.
  *  • adaptive            — a placement quiz for a new learner, otherwise
  *                          practice focused on their weakest skill.
  *  • adaptive-<skill>    — practice on one skill at the student's level.
@@ -20,6 +24,9 @@ import { db } from "@/lib/db";
 import { buildQuiz, questionIdsForQuiz } from "@/lib/student/practice-quiz";
 import { createQuizSession } from "@/lib/adaptive/quiz-session";
 import { buildAdaptiveQuiz, isAdaptiveQuizId, loadLearnerState, studentGrade } from "@/lib/adaptive/service";
+import { buildLessonTest, isLessonTestQuizId, lessonIdFromTestQuizId } from "@/lib/lesson-test/lesson-test";
+import { resolveLessonTestTopic } from "@/lib/student/lesson-resources";
+import { UnsafePathError } from "@/lib/content/curriculum-store";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
 type Params = { params: Promise<{ quizId: string }> };
@@ -31,7 +38,7 @@ function notFound() {
   );
 }
 
-export async function GET(_request: Request, { params }: Params) {
+export async function GET(request: Request, { params }: Params) {
   const { session, errorResponse } = await requireStudentSession();
   if (errorResponse) return errorResponse;
 
@@ -68,6 +75,46 @@ export async function GET(_request: Request, { params }: Params) {
             sessionId: quizSession.id,
             expiresAt: quizSession.expiresAt.toISOString(),
             adaptation: built.adaptation,
+          },
+        },
+        { status: 200 }
+      );
+    }
+
+    if (isLessonTestQuizId(quizId)) {
+      const lessonId = lessonIdFromTestQuizId(quizId)!;
+      const gradeParam = new URL(request.url).searchParams.get("grade")?.trim();
+      const grade = gradeParam || (await studentGrade(session.userId)).grade;
+
+      let topic;
+      try {
+        topic = await resolveLessonTestTopic(lessonId, grade);
+      } catch (err) {
+        if (err instanceof UnsafePathError) return notFound();
+        throw err;
+      }
+      const built = topic ? buildLessonTest(lessonId, topic) : null;
+      if (!topic || !built) return notFound();
+
+      // Every serve writes new questions, so — like an adaptive quiz — a test
+      // is only served once its session pins them for grading.
+      const quizSession = await createQuizSession(db, {
+        userId: session.userId,
+        grade: topic.grade,
+        quizId,
+        mode: "test",
+        questionIds: built.questionIds,
+      });
+
+      return NextResponse.json(
+        {
+          success: true,
+          message: "OK",
+          data: {
+            ...built.quiz,
+            mode: "test",
+            sessionId: quizSession.id,
+            expiresAt: quizSession.expiresAt.toISOString(),
           },
         },
         { status: 200 }
