@@ -71,8 +71,10 @@ export default function IntelliaPlayPage() {
       <SiteHeader />
 
       {/* HERO */}
-      <section className="site-hero" aria-labelledby="play-title">
-        <div className="site-container site-hero-grid">
+<section
+  className="site-hero intelliaplay-hero"
+  aria-labelledby="play-title"
+>        <div className="site-container site-hero-grid">
           <div>
             <span className="site-eyebrow">🎮 GAME-BASED MATH PRACTICE</span>
 

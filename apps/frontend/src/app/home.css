@@ -8780,26 +8780,33 @@
    INTELLIA360 — HERO SECTION
 ============================================================ */
 
-.home-page .hero-section {
-    position: relative;
-    width: 100%;
-    min-height: 540px;
+.home-page .how-section {
+    background-image:
+        linear-gradient(
+            90deg,
+            rgba(4, 18, 40, 0.30) 0%,
+            rgba(7, 29, 57, 0.20) 38%,
+            rgba(7, 29, 57, 0.16) 68%,
+            rgba(4, 18, 40, 0.28) 100%
+        ),
+        url("/assets/home/math-learning-bg1.png");
 
-    display: flex;
-    align-items: center;
-
-    padding: 35px 0 45px;
-
-    background: #f5f9ff !important;
-
-    overflow: hidden;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
 }
 
-/* Remove old decorative backgrounds */
-.home-page .hero-section::before,
-.home-page .hero-section::after {
-    display: none !important;
-    content: none !important;
+.home-page .how-section::before {
+    background:
+        radial-gradient(circle at 50% 45%,
+            rgba(59, 130, 246, 0.08),
+            transparent 38%),
+        radial-gradient(circle at 10% 80%,
+            rgba(14, 165, 233, 0.05),
+            transparent 28%),
+        radial-gradient(circle at 90% 25%,
+            rgba(139, 92, 246, 0.06),
+            transparent 28%);
 }
 
 /* ============================================================
@@ -14715,4 +14722,19 @@
     .home-page .hero-content::after {
         animation: none !important;
     }
+}
+/* How Intellia360 Works — White Typography */
+.home-page .how-heading h2 {
+    color: #ffffff !important;
+    font-size: calc(34px + 3px);
+}
+
+.home-page .how-heading p {
+    color: #ffffff !important;
+    font-size: calc(16px + 3px);
+}
+
+.home-page .how-heading .section-eyebrow {
+    color: #ffffff !important;
+    font-size: calc(12px + 2px);
 }
