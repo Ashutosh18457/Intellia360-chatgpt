@@ -2417,3 +2417,124 @@
 .student-sidebar-container.is-collapsed .student-sidebar-topic-list {
     display: none;
 }
+/* ==================================================
+   COURSES HERO — 3D LEARNING UNIVERSE
+================================================== */
+
+.courses-hero {
+    position: relative;
+    padding: 55px 0 65px;
+    min-height: 650px;
+    display: flex;
+    align-items: center;
+    background:
+        radial-gradient(circle at 85% 30%, rgba(90, 160, 255, 0.25), transparent 35%),
+        linear-gradient(115deg, #eaf1ff 0%, #dce9ff 48%, #e8ddff 100%);
+    overflow: hidden;
+}
+
+.courses-hero-grid {
+    grid-template-columns: 0.95fr 1.15fr;
+    gap: 25px;
+    align-items: center;
+}
+
+.courses-hero-content {
+    position: relative;
+    z-index: 2;
+}
+
+.courses-hero-visual {
+    min-height: 520px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.courses-hero-image {
+    display: block;
+    width: 100%;
+    max-width: 760px;
+    height: auto;
+    object-fit: contain;
+    filter: drop-shadow(0 22px 30px rgba(65, 75, 160, 0.13));
+    animation: courseImageFloat 5s ease-in-out infinite;
+}
+
+@keyframes courseImageFloat {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-10px);
+    }
+}
+
+/* TABLET */
+@media (max-width: 900px) {
+    .courses-hero-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .courses-hero-visual {
+        min-height: 350px;
+    }
+
+    .courses-hero-image {
+        max-width: 580px;
+    }
+}
+
+/* MOBILE */
+@media (max-width: 650px) {
+    .courses-hero {
+        padding: 45px 0;
+    }
+
+    .courses-hero-visual {
+        min-height: auto;
+    }
+
+    .courses-hero-image {
+        max-width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .courses-hero-image {
+        animation: none;
+    }
+}
+.courses-hero {
+    position: relative;
+    padding: 55px 0 65px;
+    min-height: 650px;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+
+    background:
+        radial-gradient(
+            ellipse at 5% 20%,
+            rgba(255, 255, 255, 0.85) 0%,
+            transparent 35%
+        ),
+        radial-gradient(
+            ellipse at 90% 15%,
+            rgba(83, 169, 255, 0.48) 0%,
+            transparent 38%
+        ),
+        radial-gradient(
+            ellipse at 50% 100%,
+            rgba(190, 163, 255, 0.48) 0%,
+            transparent 48%
+        ),
+        linear-gradient(
+            120deg,
+            #b9d5ff 0%,
+            #d7e5ff 40%,
+            #e4d9ff 75%,
+            #c9dcff 100%
+        );
+}

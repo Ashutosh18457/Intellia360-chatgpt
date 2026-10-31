@@ -310,44 +310,14 @@ export default function ThinkTalesPage() {
                         </div>
                     </div>
 
-                    {/* HERO VISUAL */}
-                    <div className="thinktales-hero-visual">
-                        <div className="tale-mascot-card">
-                            <div className="tale-mascot-badge">✨ Story-Led Math</div>
-                            <div className="tale-mascot-emoji">🧙‍♂️</div>
-                            <h3>The Sorcerer&apos;s Equation</h3>
-                            <p>Unlock the enchanted runes with prime factors!</p>
-                            <div className="tale-mascot-xp">
-                                <span>⭐ +150 XP</span>
-                                <span>⏱️ 10 min quest</span>
-                            </div>
-                        </div>
-
-                        {/* FLOATING BADGES */}
-                        <div className="floating-badge badge-top-left">
-                            <span className="badge-icon">🚀</span>
-                            <div className="badge-text">
-                                <strong>Space Missions</strong>
-                                <small>Fractions in Action</small>
-                            </div>
-                        </div>
-
-                        <div className="floating-badge badge-top-right">
-                            <span className="badge-icon">🔍</span>
-                            <div className="badge-text">
-                                <strong>Detective Cases</strong>
-                                <small>Logic & Equations</small>
-                            </div>
-                        </div>
-
-                        <div className="floating-badge badge-bottom-right">
-                            <span className="badge-icon">🏆</span>
-                            <div className="badge-text">
-                                <strong>Earn Badges</strong>
-                                <small>Level up your rank</small>
-                            </div>
-                        </div>
-                    </div>
+                    {/* HERO STORYTELLING IMAGE */}
+<div className="thinktales-hero-visual">
+    <img
+        src="/assets/images/thinktales.png"
+        alt="Children enjoying an interactive mathematical storytelling adventure with Intellia360"
+        className="thinktales-story-image"
+    />
+</div>
                 </div>
             </section>
 

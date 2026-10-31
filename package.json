@@ -12,6 +12,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "postinstall": "npm run prisma:generate --workspace=@intellia360/backend",
     "dev": "node scripts/dev.mjs",
     "dev:frontend": "npm run dev -w @intellia360/frontend --",
     "dev:backend": "npm run dev -w @intellia360/backend --",
