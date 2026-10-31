@@ -3,10 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import Link from "next/link";
+import { Outfit } from "next/font/google";
 import SiteHeader from "@/components/common/SiteHeader";
 import SiteFooter from "@/components/common/SiteFooter";
 import "./home.css";
 import { apiFetch } from "@/lib/api";
+
+const heroDisplay = Outfit({
+  subsets: ["latin"],
+  variable: "--font-hero-display",
+  display: "swap",
+});
 
 type HomepageLeaderboardEntry = {
   // No userId: the public leaderboard does not expose account identifiers.
@@ -524,10 +531,18 @@ export default function HomePage() {
               PLAY • LEARN • LEVEL UP
             </div>
 
-            <h1 id="home-hero-title">
-              Understand Math
-              <br />
-              <span>Unlock Intelligence</span>
+            <h1 id="home-hero-title" className={heroDisplay.variable}>
+              <span className="hero-understand-line">
+                Understand{" "}
+                <span className="hero-math-wrap">
+                  <span className="hero-math-crown" aria-hidden="true">♛</span>
+                  <span className="hero-math-word">Math</span>
+                </span>
+              </span>
+              <span className="hero-unlock-line">
+                <span className="hero-unlock-word">Unlock</span>{" "}
+                <span className="hero-intelligence-word">Intelligence</span>
+              </span>
             </h1>
 
             <p className="hero-description">

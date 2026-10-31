@@ -822,6 +822,79 @@
     font-size: 13.5px;
 }
 
+.legal-page-hero h1 {
+    color: #142b54;
+}
+
+.legal-page-introduction {
+    max-width: 760px;
+    margin-top: 14px;
+}
+
+.legal-page-introduction p {
+    margin: 8px 0 0;
+    color: #475569;
+    font-size: 16.5px;
+    line-height: 1.7;
+}
+
+.legal-page-body {
+    overflow-wrap: anywhere;
+}
+
+.legal-document-section + .legal-document-section {
+    margin-top: 32px;
+    padding-top: 28px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.legal-document-section h2 {
+    margin: 0;
+    color: #142b54;
+    font-size: clamp(20px, 2.2vw, 24px);
+    font-weight: 800;
+    line-height: 1.35;
+    letter-spacing: -.02em;
+}
+
+.legal-document-subsection {
+    margin-top: 22px;
+}
+
+.legal-document-subsection h3 {
+    margin: 0;
+    color: #1e3a5f;
+    font-size: 17px;
+    font-weight: 750;
+    line-height: 1.5;
+}
+
+.legal-document-section p,
+.legal-document-section li {
+    color: #475569;
+    font-size: 16px;
+    line-height: 1.75;
+}
+
+.legal-document-section p {
+    margin: 10px 0 0;
+}
+
+.legal-document-section ul {
+    margin: 10px 0 0;
+    padding-left: 24px;
+}
+
+.legal-document-section li + li {
+    margin-top: 4px;
+}
+
+.legal-document-section a {
+    color: #2563eb;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
 /* ---------- 404 ---------- */
 
 .site-notfound {
