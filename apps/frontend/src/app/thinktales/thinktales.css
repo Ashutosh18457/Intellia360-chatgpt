@@ -280,7 +280,7 @@
 .stat-number {
     font-size: 24px;
     font-weight: 800;
-    color: #0f172a;
+    color: #f3f5fa;
 }
 
 .stat-label {
@@ -1175,7 +1175,7 @@
     padding: 14px 30px;
     font-size: 15px;
     font-weight: 700;
-    background: #ffffff;
+    background: #463e80;
     color: var(--primary);
     border-radius: 12px;
     transition: all 0.2s ease;
