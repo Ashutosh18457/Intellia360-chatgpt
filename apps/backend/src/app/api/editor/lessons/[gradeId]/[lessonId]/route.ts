@@ -16,6 +16,11 @@
  * Every save also updates the lesson's topic in the grade's curriculum.json
  * (src/lib/content/lesson-curriculum.ts) — the chapters and topics students
  * navigate by — and deleting a lesson removes the topic the editor created.
+ *
+ * A lesson that has never been saved here opens from its curriculum topic and
+ * gets its file on the first save, with the topic standing in as the previous
+ * version so only what the editor changed reaches students. A title another
+ * lesson in the grade already has is refused (src/lib/content/lesson-catalog.ts).
  */
 import { NextRequest, NextResponse } from "next/server";
 import { requireEditorSession } from "@/lib/editor/require-editor-session";
@@ -23,12 +28,12 @@ import { assertGradeId, assertLessonId, UnsafePathError } from "@/lib/content/cu
 import {
   deleteLesson,
   LessonStoreError,
-  readLesson,
   saveLesson,
   type LessonContent,
   type LessonRef,
   type SavedLesson,
 } from "@/lib/content/lesson-store";
+import { describeClash, findLessonClash, readEditableLesson } from "@/lib/content/lesson-catalog";
 import {
   LESSON_MODULE_KEYS,
   LESSON_MODULE_LABELS,
@@ -109,7 +114,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
   if (errorResponse) return errorResponse;
 
   try {
-    const lesson = await readLesson(await resolveRef(params));
+    const lesson = await readEditableLesson(await resolveRef(params));
     if (!lesson) return fail("Lesson not found", 404);
     return NextResponse.json<AuthResponse<LessonContent>>(
       { success: true, message: "OK", data: lesson },
@@ -136,8 +141,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if ("response" in checked) return checked.response;
     const content = { ...body, modules: checked.modules };
 
-    // Only needed for the audit entry — an unreadable previous version must not block the save.
-    const previous = await readLesson(ref).catch(() => null);
+    // An unreadable previous version must not block the save.
+    const previous = await readEditableLesson(ref).catch(() => null);
+
+    const clash = await findLessonClash(ref, body.title, previous);
+    if (clash) return fail(describeClash(clash), 409);
 
     const saved = await saveLesson(ref, content, session.userId);
 
@@ -180,7 +188,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   try {
     const ref = await resolveRef(params);
 
-    const existing = await readLesson(ref);
+    const existing = await readEditableLesson(ref);
     if (!existing) return fail("Lesson not found", 404);
 
     const body = await readObjectBody(req);
@@ -192,6 +200,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       if ("response" in checked) return checked.response;
       merged.modules = checked.modules;
     }
+
+    const clash = await findLessonClash(ref, merged.title, existing);
+    if (clash) return fail(describeClash(clash), 409);
 
     const saved = await saveLesson(ref, merged, session.userId);
 
