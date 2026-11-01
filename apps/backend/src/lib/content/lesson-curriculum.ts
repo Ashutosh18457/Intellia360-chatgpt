@@ -35,7 +35,7 @@ type Json = Record<string, unknown>;
 export const LESSON_EDITOR_SOURCE = "lesson-editor";
 
 /** Lesson module → the curriculum action card students' screens read. */
-const MODULE_CARDS: Record<string, string> = {
+export const MODULE_CARDS: Record<string, string> = {
   architectureModule: "architecture",
   videoLesson: "video",
   eduNotes: "edunotes",
@@ -47,15 +47,15 @@ const STUDENT_SCREEN = /^\/student\/lesson(?:[/?#]|$)/i;
 
 const DEFAULT_AI_CONTEXT = /^The student is currently learning about /;
 
-function isObject(value: unknown): value is Json {
+export function isObject(value: unknown): value is Json {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-function text(value: unknown): string {
+export function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function normalize(value: unknown): string {
+export function normalize(value: unknown): string {
   return text(value).replace(/\s+/g, " ").toLowerCase();
 }
 
@@ -69,20 +69,20 @@ function same(a: unknown, b: unknown): boolean {
 }
 
 /** A module link students can be sent to: enabled, valid, and not a placeholder student screen. */
-function moduleLink(lesson: LessonContent, key: string): string | null {
+export function moduleLink(lesson: LessonContent, key: string): string | null {
   const mod = isObject(lesson.modules) ? lesson.modules[key] : null;
   if (!isObject(mod) || mod.enabled !== true) return null;
   const url = text(mod.url);
   return url && isValidModuleUrl(url) && !STUDENT_SCREEN.test(url) ? url : null;
 }
 
-interface TopicSpot {
+export interface TopicSpot {
   topic: Json;
   list: unknown[];
   chapter: Json | null;
 }
 
-function topicSpots(doc: Json): TopicSpot[] {
+export function topicSpots(doc: Json): TopicSpot[] {
   const spots: TopicSpot[] = [];
   for (const chapter of Array.isArray(doc.chapters) ? doc.chapters : []) {
     if (!isObject(chapter) || !Array.isArray(chapter.topics)) continue;
@@ -144,7 +144,18 @@ function cardsOf(topic: Json): Json {
   return topic.actionCards as Json;
 }
 
-function recount(chapter: Json | null) {
+/** Puts one module's link on the topic; a module without a link leaves the topic's own alone. */
+export function copyModuleLink(topic: Json, lesson: LessonContent, key: string) {
+  const card = MODULE_CARDS[key];
+  const link = moduleLink(lesson, key);
+  // A disabled or placeholder module leaves the curriculum's own link alone:
+  // the lesson screen already hides a module the editor switched off.
+  if (!card || !link) return;
+  cardsOf(topic)[card] = link;
+  if (card === "architecture") topic.vercelLink = link;
+}
+
+export function recount(chapter: Json | null) {
   if (chapter && Array.isArray(chapter.topics)) chapter.topicsCount = chapter.topics.length;
 }
 
@@ -209,14 +220,9 @@ function applyChanges(topic: Json, lesson: LessonContent, previous: LessonConten
 
   const before = isObject(previous?.modules) ? previous.modules : {};
   const after = isObject(lesson.modules) ? lesson.modules : {};
-  for (const [key, card] of Object.entries(MODULE_CARDS)) {
+  for (const key of Object.keys(MODULE_CARDS)) {
     if (previous && same(before[key], after[key])) continue;
-    const link = moduleLink(lesson, key);
-    // A disabled or placeholder module leaves the curriculum's own link alone:
-    // the lesson screen already hides a module the editor switched off.
-    if (!link) continue;
-    cardsOf(topic)[card] = link;
-    if (card === "architecture") topic.vercelLink = link;
+    copyModuleLink(topic, lesson, key);
   }
 }
 
