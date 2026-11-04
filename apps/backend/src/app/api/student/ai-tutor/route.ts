@@ -7,6 +7,9 @@ import type { AiTutorResponse } from "@intellia360/shared/types/api/aiTutor";
 import { getTutorResponse, GroqError } from "@/lib/ai/groqProvider";
 import { loadLearnerState, studentGrade } from "@/lib/adaptive/service";
 import { buildTutorContext } from "@/lib/adaptive/tutor-context";
+import { db } from "@/lib/db";
+import { accessFor } from "@/lib/billing/guards";
+import { AI_TUTOR_FEATURE, consumeAllowance, dayKey, releaseAllowance } from "@/lib/billing/quota";
 
 /**
  * POST /api/student/ai-tutor
@@ -142,6 +145,35 @@ export async function POST(request: NextRequest) {
   }
 
   // --------------------------------------------------
+  // 3b. Daily question allowance for the membership level
+  //     (no limit while billing is off). Spent before the call to Groq and
+  //     given back if Groq fails, so a failed answer never costs a question.
+  // --------------------------------------------------
+
+  const { limits } = await accessFor(session);
+  const allowance = {
+    userId: session.userId,
+    feature: AI_TUTOR_FEATURE,
+    periodKey: dayKey(new Date()),
+  };
+  const spent = await consumeAllowance(db, { ...allowance, limit: limits.aiTutorPerDay });
+
+  if (!spent.allowed) {
+    const response: AiTutorResponse = {
+      success: true,
+      answer:
+        `🔒 You've used all ${limits.aiTutorPerDay} AI Tutor questions for today. ` +
+        "They come back tomorrow, or upgrade your membership for more questions every day. 🚀",
+      grade: studentGradeId,
+      lessonId,
+      accessAllowed: false,
+      requiresPurchase: true,
+      quota: { used: spent.used, limit: limits.aiTutorPerDay },
+    };
+    return NextResponse.json(response);
+  }
+
+  // --------------------------------------------------
   // 4. Learner profile (best-effort: the tutor still
   //    answers if the profile cannot be built)
   // --------------------------------------------------
@@ -194,6 +226,8 @@ export async function POST(request: NextRequest) {
       lessonId,
 
       accessAllowed: true,
+
+      quota: { used: spent.used, limit: limits.aiTutorPerDay },
     };
 
     return NextResponse.json(response);
@@ -204,6 +238,10 @@ export async function POST(request: NextRequest) {
     console.error(
       "[AI Tutor] Groq provider error:",
       error
+    );
+
+    await releaseAllowance(db, allowance).catch((err) =>
+      console.error("[AI Tutor] could not return the question to the allowance:", err)
     );
 
     // --------------------------------------------------

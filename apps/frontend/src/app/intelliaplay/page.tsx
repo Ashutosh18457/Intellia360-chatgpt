@@ -245,6 +245,27 @@ export default function IntelliaPlayPage() {
         </div>
       </section>
 
+      {/* PRICING */}
+      <section className="site-section is-white" aria-labelledby="play-pricing-title">
+        <div className="site-container">
+          <div className="site-section-head">
+            <span className="site-kicker">Pricing</span>
+            <h2 id="play-pricing-title">
+              IntelliaPlay is a <span>separate add-on</span>
+            </h2>
+            <p>
+              The IntelliaPlay section of the student portal is sold on its own: add it to a free account or to any
+              membership, monthly or annually, for each child you choose.
+            </p>
+          </div>
+          <div className="site-hero-actions" style={{ justifyContent: "center" }}>
+            <Link href="/pricing#intelliaplay" className="site-btn site-btn--primary">
+              See IntelliaPlay pricing →
+            </Link>
+          </div>
+        </div>
+      </section>
+
       {/* CTA */}
       <section className="site-cta" aria-labelledby="play-cta-title">
         <div className="site-container">

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireStudentSession } from "@/lib/student/require-student-session";
 import { db } from "@/lib/db";
 import { resolveActivityReward, KNOWN_ACTIVITY_TYPES } from "@/lib/student/rewards";
+import { gemMultiplier } from "@/lib/billing/rewards";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
 const CompleteActivitySchema = z.object({
@@ -46,11 +47,13 @@ export async function POST(request: NextRequest) {
     }
 
     const { lessonId, activityType, grade } = result.data;
-    const { xp: xpReward, gems: gemsReward } = resolveActivityReward(
+    const { xp: xpReward, gems: baseGems } = resolveActivityReward(
       activityType,
       grade,
       lessonId
     );
+    // Membership boosts gems only; XP (which ranks the leaderboard) never changes.
+    const gemsReward = baseGems * (await gemMultiplier(db, session, new Date()));
 
     // ── Idempotency check ──────────────────────────────────────────────────
     const existing = await db.completedActivity.findUnique({

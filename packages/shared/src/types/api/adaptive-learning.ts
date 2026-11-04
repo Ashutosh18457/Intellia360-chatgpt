@@ -98,6 +98,11 @@ export interface AdaptiveOverview {
   strengths: { skill: string; label: string; score: number }[];
   needsWork: { skill: string; label: string; score: number }[];
   recommendations: Recommendation[];
+  /**
+   * True when the learner's membership does not include recommendations
+   * (Free, with billing switched on): `recommendations` is then empty.
+   */
+  recommendationsLocked?: boolean;
   policy: { bands: MasteryBandPolicy[]; minEvidence: number };
 }
 
@@ -111,6 +116,7 @@ export interface RecommendationsResponse {
   grade: string;
   status: AdaptiveOverview["status"];
   recommendations: Recommendation[];
+  recommendationsLocked?: boolean;
 }
 
 /* ── Progress (GET /api/student/adaptive-learning/progress) ───────────────── */

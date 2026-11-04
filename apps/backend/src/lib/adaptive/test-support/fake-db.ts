@@ -22,12 +22,22 @@ const COMPOUND_KEYS: Record<string, string[]> = {
   userId_grade_skill: ["userId", "grade", "skill"],
   userId_lessonId: ["userId", "lessonId"],
   userId_dateKey: ["userId", "dateKey"],
+  userId_feature_periodKey: ["userId", "feature", "periodKey"],
 };
 
 /** Unique constraints the fake enforces on create. */
 const UNIQUE: Record<string, string[][]> = {
   skillMastery: [["userId", "grade", "skill"]],
   dailyQuizAttempt: [["userId", "dateKey"]],
+  // Billing (src/lib/billing)
+  usageCounter: [["userId", "feature", "periodKey"]],
+  webhookEvent: [["eventId"]],
+  payment: [["transactionId"]],
+  membershipSubscription: [["gatewayId"]],
+  familyLink: [["learnerUserId"]],
+  familyLinkCode: [["codeHash"]],
+  billingSettings: [["id"]],
+  billingProfile: [["userId"]],
 };
 
 /** Schema defaults, evaluated per create like Prisma's `@default(now())`. */
@@ -35,6 +45,25 @@ const DEFAULTS: Record<string, () => Record<string, unknown>> = {
   quizSession: () => ({ status: "OPEN" }),
   skillMastery: () => ({ version: 0 }),
   dailyQuizAttempt: () => ({ completedAt: new Date() }),
+  membershipSubscription: () => ({
+    status: "CREATED",
+    cancelAtPeriodEnd: false,
+    currentPeriodStart: null,
+    currentPeriodEnd: null,
+    graceUntil: null,
+    trialEndsAt: null,
+    startedAt: null,
+    country: null,
+    pendingChange: null,
+    lastSyncedAt: null,
+    razorpayPlanId: null,
+  }),
+  membershipGrant: () => ({ revokedAt: null, reason: null }),
+  webhookEvent: () => ({ status: "RECEIVED", error: null, processedAt: null }),
+  familyLinkCode: () => ({ usedAt: null }),
+  usageCounter: () => ({ count: 0 }),
+  planPrice: () => ({ active: true, version: 1, razorpayPlans: null, retiredAt: null }),
+  billingSettings: () => ({ familyDiscountPercent: 25 }),
 };
 
 type Comparable = number | string | Date;
@@ -51,17 +80,28 @@ function matches(row: Row, where: Record<string, unknown> = {}): boolean {
       const k = value as Record<string, unknown>;
       return COMPOUND_KEYS[key].every((field) => row[field] === k[field]);
     }
-    if (value && typeof value === "object" && !(value instanceof Date) && "in" in (value as object)) {
-      return (value as { in: unknown[] }).in.includes(row[key]);
-    }
-    if (value && typeof value === "object" && !(value instanceof Date) && ("gte" in value || "lt" in value)) {
-      const range = value as { gte?: Comparable; lt?: Comparable };
-      const field = row[key] as Comparable | null | undefined;
-      if (field === null || field === undefined) return false;
-      return (
-        (range.gte === undefined || compare(field, range.gte) >= 0) &&
-        (range.lt === undefined || compare(field, range.lt) < 0)
-      );
+    // Prisma writes null for an optional field left out of a create.
+    if (value === null) return row[key] === null || row[key] === undefined;
+    if (value && typeof value === "object" && !(value instanceof Date)) {
+      const op = value as Record<string, unknown>;
+      if ("in" in op) return (op.in as unknown[]).includes(row[key]);
+      if ("not" in op) return row[key] !== op.not;
+      if ("hasSome" in op) {
+        const list = row[key];
+        return Array.isArray(list) && (op.hasSome as unknown[]).some((v) => list.includes(v));
+      }
+      if ("has" in op) return Array.isArray(row[key]) && (row[key] as unknown[]).includes(op.has);
+      if ("gte" in op || "lt" in op || "gt" in op || "lte" in op) {
+        const range = op as { gte?: Comparable; lt?: Comparable; gt?: Comparable; lte?: Comparable };
+        const field = row[key] as Comparable | null | undefined;
+        if (field === null || field === undefined) return false;
+        return (
+          (range.gte === undefined || compare(field, range.gte) >= 0) &&
+          (range.gt === undefined || compare(field, range.gt) > 0) &&
+          (range.lt === undefined || compare(field, range.lt) < 0) &&
+          (range.lte === undefined || compare(field, range.lte) <= 0)
+        );
+      }
     }
     return row[key] === value;
   });
@@ -103,6 +143,8 @@ export interface FakeHooks {
 type Args = {
   where?: Record<string, unknown>;
   data?: Record<string, unknown>;
+  create?: Record<string, unknown>;
+  update?: Record<string, unknown>;
   select?: Record<string, unknown>;
   orderBy?: Record<string, "asc" | "desc">;
   take?: number;
@@ -144,6 +186,23 @@ function delegate(t: Tables, name: string, hooks: FakeHooks) {
       if (!row) throw Object.assign(new Error("Record not found"), { code: "P2025" });
       applyData(row, data);
       return { ...row };
+    },
+    async upsert({ where, create = {}, update = {} }: Args) {
+      const row = rows().find((r) => matches(r, where));
+      if (row) {
+        applyData(row, update);
+        return { ...row };
+      }
+      return ops.create({ data: create });
+    },
+    async count({ where }: Args = {}) {
+      return rows().filter((r) => matches(r, where)).length;
+    },
+    async deleteMany({ where }: Args = {}) {
+      const keep = rows().filter((r) => !matches(r, where));
+      const removed = rows().length - keep.length;
+      if (t[name]) t[name] = keep;
+      return { count: removed };
     },
   };
   type Op = keyof typeof ops;

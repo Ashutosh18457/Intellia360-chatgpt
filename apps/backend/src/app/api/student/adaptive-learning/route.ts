@@ -10,6 +10,7 @@
 import { NextResponse } from "next/server";
 import { requireStudentSession } from "@/lib/student/require-student-session";
 import { getAdaptiveOverview } from "@/lib/adaptive/service";
+import { accessFor } from "@/lib/billing/guards";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 import type { AdaptiveOverview } from "@intellia360/shared/types/api/adaptive-learning";
 
@@ -18,7 +19,11 @@ export async function GET() {
   if (errorResponse) return errorResponse;
 
   try {
-    const data = await getAdaptiveOverview(session.userId);
+    const [overview, access] = await Promise.all([getAdaptiveOverview(session.userId), accessFor(session)]);
+    // Progress and mastery are for everyone; recommendations come with a membership.
+    const data: AdaptiveOverview = access.limits.learningPath
+      ? overview
+      : { ...overview, recommendations: [], recommendationsLocked: true };
     return NextResponse.json<AuthResponse<AdaptiveOverview>>(
       { success: true, message: "OK", data },
       { status: 200, headers: { "Cache-Control": "no-store" } }

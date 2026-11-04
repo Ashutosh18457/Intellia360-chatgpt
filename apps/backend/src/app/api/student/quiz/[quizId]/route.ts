@@ -28,6 +28,7 @@ import { buildLessonTest, isLessonTestQuizId, lessonIdFromTestQuizId } from "@/l
 import { resolveLessonTestTopic } from "@/lib/student/lesson-resources";
 import { UnsafePathError } from "@/lib/content/curriculum-store";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
+import { requireLearningPath } from "@/lib/billing/guards";
 
 type Params = { params: Promise<{ quizId: string }> };
 
@@ -49,6 +50,10 @@ export async function GET(request: Request, { params }: Params) {
 
   try {
     if (isAdaptiveQuizId(quizId)) {
+      // Smart Practice comes with a membership (Core and above).
+      const locked = await requireLearningPath(session);
+      if (locked) return locked;
+
       const state = await loadLearnerState(session.userId);
       const built = buildAdaptiveQuiz(state, quizId, crypto.randomUUID());
       if (!built) return notFound();
