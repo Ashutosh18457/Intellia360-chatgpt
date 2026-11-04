@@ -22,6 +22,7 @@ import { getNewStreakBadges, PERFECT_SCORE_BADGE } from "@intellia360/shared/str
 import { db } from "@/lib/db";
 import { getQuestion } from "@/lib/adaptive/question-bank";
 import { recordEvidenceSafely } from "@/lib/adaptive/store";
+import { gemMultiplier } from "@/lib/billing/rewards";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
 // ── Reward table ──────────────────────────────────────────────────────────────
@@ -190,6 +191,9 @@ export async function POST(request: NextRequest) {
         description: PERFECT_SCORE_BADGE.description,
       });
     }
+
+    // Membership boosts gems only; XP (which ranks the leaderboard) never changes.
+    gemBase *= await gemMultiplier(db, session, new Date());
 
     // ── 7. Persist everything in one transaction ───────────────────────────
     const updated = await db.$transaction(async (tx) => {

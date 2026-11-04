@@ -450,9 +450,11 @@ describe("AI tutor", () => {
   it("never writes learning records", async () => {
     seedMastery(STUDENT, "fractions", [true, true, true]);
     h.getTutorResponse.mockResolvedValue("ok");
-    const before = JSON.stringify(fake.tables());
+    // The daily question counter (usageCounter) is billing, not learning.
+    const learning = () => JSON.stringify({ ...fake.tables(), usageCounter: undefined });
+    const before = learning();
     await tutorPOST(req("/api/student/ai-tutor", { message: "Quiz me", lessonId: "meaning-of-fractions" }));
-    expect(JSON.stringify(fake.tables())).toBe(before);
+    expect(learning()).toBe(before);
   });
 
   it("still answers when the learner profile cannot be built", async () => {
