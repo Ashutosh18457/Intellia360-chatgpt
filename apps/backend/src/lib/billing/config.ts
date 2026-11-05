@@ -1,12 +1,24 @@
 /**
- * Billing switches and Razorpay credentials, read from the environment.
+ * Server-level billing settings and Razorpay credentials, read from the
+ * environment.
  *
- * BILLING_ENABLED is the launch switch. While it is anything but "true" every
- * learner keeps the access they have today (no locks, no limits), the pricing
- * page shows prices but no checkout, and nothing calls Razorpay.
+ * Whether memberships are on sale is the administrators' switch on
+ * /admin/pricing (see salesOpen in state.ts). The server can only force sales
+ * off — BILLING_ENABLED=false is the emergency stop — or set what the switch
+ * defaults to before anyone has used it (BILLING_ENABLED=true: open).
+ *
+ * While sales are closed every learner keeps the access they have today (no
+ * locks, no limits), the pricing page shows prices but no checkout, and
+ * nothing calls Razorpay.
  */
 
-export function billingEnabled(): boolean {
+/** BILLING_ENABLED=false: sales stay closed whatever the admin switch says. */
+export function serverLocksSales(): boolean {
+  return process.env.BILLING_ENABLED === "false";
+}
+
+/** What the admin switch means before it has ever been set. */
+export function serverSalesDefault(): boolean {
   return process.env.BILLING_ENABLED === "true";
 }
 

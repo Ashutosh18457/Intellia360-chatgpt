@@ -10,6 +10,7 @@ import { razorpay, type RazorpayClient } from "./razorpay";
 export type BillingDb = Pick<
   PrismaClient,
   | "planPrice"
+  | "planConfig"
   | "billingSettings"
   | "billingProfile"
   | "familyLink"

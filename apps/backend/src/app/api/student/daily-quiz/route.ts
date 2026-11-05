@@ -12,6 +12,7 @@
  */
 import { NextResponse } from "next/server";
 import { requireStudentSession } from "@/lib/student/require-student-session";
+import { requireMembership } from "@/lib/billing/guards";
 import { getDailyQuestions, todayKey } from "@/lib/streak/questions";
 import { db } from "@/lib/db";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
@@ -37,6 +38,8 @@ export async function GET() {
   try {
     const { session, errorResponse } = await requireStudentSession();
     if (errorResponse) return errorResponse;
+    const needsPlan = await requireMembership(session);
+    if (needsPlan) return needsPlan;
 
     const dateKey = todayKey();
 

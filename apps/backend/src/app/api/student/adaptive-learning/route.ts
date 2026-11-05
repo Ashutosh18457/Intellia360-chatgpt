@@ -9,6 +9,7 @@
  */
 import { NextResponse } from "next/server";
 import { requireStudentSession } from "@/lib/student/require-student-session";
+import { requireMembership } from "@/lib/billing/guards";
 import { getAdaptiveOverview } from "@/lib/adaptive/service";
 import { accessFor } from "@/lib/billing/guards";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
@@ -17,6 +18,8 @@ import type { AdaptiveOverview } from "@intellia360/shared/types/api/adaptive-le
 export async function GET() {
   const { session, errorResponse } = await requireStudentSession();
   if (errorResponse) return errorResponse;
+  const needsPlan = await requireMembership(session);
+  if (needsPlan) return needsPlan;
 
   try {
     const [overview, access] = await Promise.all([getAdaptiveOverview(session.userId), accessFor(session)]);

@@ -1,20 +1,21 @@
 /**
  * Membership effects on rewards: the gem multiplier (gems only — the
- * leaderboard ranks by XP, so paying never buys a place on it) and Ultra's
- * monthly bonus gems.
+ * leaderboard ranks by XP, so paying never buys a place on it) and the
+ * monthly bonus gems, both as administrators set them per plan.
  */
-import { TIER_LIMITS } from "@intellia360/shared/billing/plans";
 import type { UserRole } from "@intellia360/shared/types/auth";
-import { billingEnabled } from "./config";
 import { learnerAccess } from "./access";
+import { limitsFor, readPlans, salesOpen } from "./state";
 import { BONUS_GEMS_FEATURE, claimOncePerPeriod, monthKey } from "./quota";
 import type { BillingDb } from "./deps";
 
 /** Multiplier for gems a learner earns now. 1 while billing is off, and on any error. */
 export async function gemMultiplier(db: BillingDb, user: { userId: string; role: UserRole }, now: Date): Promise<number> {
-  if (!billingEnabled() || user.role === "ADMIN") return 1;
+  if (user.role === "ADMIN") return 1;
   try {
-    return TIER_LIMITS[(await learnerAccess(db, user.userId, now)).tier].gemMultiplier;
+    if (!(await salesOpen(db))) return 1;
+    const [plans, access] = await Promise.all([readPlans(db), learnerAccess(db, user.userId, now)]);
+    return limitsFor(plans, access.tier).gemMultiplier;
   } catch (err) {
     console.error("[billing/rewards] multiplier unavailable:", (err as Error).message);
     return 1;
@@ -26,9 +27,11 @@ export async function gemMultiplier(db: BillingDb, user: { userId: string; role:
  * Returns the gems awarded (0 when nothing was due).
  */
 export async function awardMonthlyBonusGems(db: BillingDb, user: { userId: string; role: UserRole }, now: Date): Promise<number> {
-  if (!billingEnabled() || user.role === "ADMIN") return 0;
+  if (user.role === "ADMIN") return 0;
   try {
-    const gems = TIER_LIMITS[(await learnerAccess(db, user.userId, now)).tier].monthlyBonusGems;
+    if (!(await salesOpen(db))) return 0;
+    const [plans, access] = await Promise.all([readPlans(db), learnerAccess(db, user.userId, now)]);
+    const gems = limitsFor(plans, access.tier).monthlyBonusGems;
     if (gems <= 0) return 0;
     if (!(await claimOncePerPeriod(db, { userId: user.userId, feature: BONUS_GEMS_FEATURE, periodKey: monthKey(now) }))) return 0;
     await db.studentProfile.update({ where: { userId: user.userId }, data: { learningGems: { increment: gems } } });

@@ -7,6 +7,7 @@
  */
 import { NextResponse } from "next/server";
 import { requireStudentSession } from "@/lib/student/require-student-session";
+import { requireMembership } from "@/lib/billing/guards";
 import { db } from "@/lib/db";
 import { listQuizzesForGrade } from "@/lib/student/practice-quiz";
 
@@ -24,6 +25,8 @@ export interface StudentQuizListItem {
 export async function GET() {
   const { session, errorResponse } = await requireStudentSession();
   if (errorResponse) return errorResponse;
+  const needsPlan = await requireMembership(session);
+  if (needsPlan) return needsPlan;
 
   const profile = await db.studentProfile.findUnique({
     where: { userId: session.userId },

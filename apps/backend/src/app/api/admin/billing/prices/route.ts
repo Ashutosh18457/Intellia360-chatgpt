@@ -7,8 +7,13 @@
  *     changes: [{ product, tier, interval, currency, amount }],  // amount in major units, "1799" / "47.99"
  *     removeCurrencies: ["SGD"],
  *     familyDiscountPercent: 25,
- *     trialDays: 3                                                // 0 turns free trials off
+ *     trialDays: 3,                                               // 0 turns free trials off
+ *     salesEnabled: true                                          // the sales switch
  *   }
+ *
+ * Opening sales locks the student portal for every learner without a
+ * membership (trial, paid or complimentary). BILLING_ENABLED=false on the
+ * server keeps sales closed whatever the switch says.
  *
  * A changed price applies to new purchases only. Existing subscribers keep the
  * price they bought at; Razorpay plans are immutable, so a new one is created
@@ -19,7 +24,7 @@ import { z } from "zod";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { db } from "@/lib/db";
 import { adminPriceBook } from "@/lib/billing/admin";
-import { applyPriceChanges, retireCurrency, setFamilyDiscount, setTrialDays } from "@/lib/billing/catalog";
+import { applyPriceChanges, retireCurrency, setFamilyDiscount, setSalesSwitch, setTrialDays } from "@/lib/billing/catalog";
 import { billingErrorResponse, ok, readJson, validationError } from "@/lib/billing/http";
 import { recordAudit } from "@/lib/audit";
 
@@ -39,6 +44,7 @@ const UpdateSchema = z.object({
   removeCurrencies: z.array(z.string().regex(/^[A-Za-z]{3}$/)).max(50).optional(),
   familyDiscountPercent: z.number().int().optional(),
   trialDays: z.number().int().optional(),
+  salesEnabled: z.boolean().optional(),
 });
 
 export async function GET() {
@@ -57,7 +63,7 @@ export async function PUT(request: NextRequest) {
 
   const parsed = UpdateSchema.safeParse(await readJson(request));
   if (!parsed.success) return validationError(parsed.error.issues[0]?.message ?? "Invalid price update");
-  const { changes = [], removeCurrencies = [], familyDiscountPercent, trialDays } = parsed.data;
+  const { changes = [], removeCurrencies = [], familyDiscountPercent, trialDays, salesEnabled } = parsed.data;
 
   try {
     const before = await adminPriceBook(db);
@@ -70,6 +76,8 @@ export async function PUT(request: NextRequest) {
     }
     const trialChanged = trialDays !== undefined && trialDays !== before.trialDays;
     if (trialChanged) await setTrialDays(db, trialDays, session.email);
+    const salesChanged = salesEnabled !== undefined && salesEnabled !== before.salesSwitch;
+    if (salesChanged) await setSalesSwitch(db, salesEnabled, session.email);
     const after = await adminPriceBook(db);
 
     await recordAudit({
@@ -82,12 +90,16 @@ export async function PUT(request: NextRequest) {
         (familyDiscountPercent !== undefined && familyDiscountPercent !== before.familyDiscountPercent
           ? `, family discount ${before.familyDiscountPercent}% → ${familyDiscountPercent}%`
           : "") +
-        (trialChanged ? `, free trial ${before.trialDays} → ${trialDays} day(s)` : ""),
-      before: { familyDiscountPercent: before.familyDiscountPercent, trialDays: before.trialDays },
-      after: { changes, removeCurrencies, familyDiscountPercent, trialDays, retiredRows: removed },
+        (trialChanged ? `, free trial ${before.trialDays} → ${trialDays} day(s)` : "") +
+        (salesChanged ? `, sales switched ${salesEnabled ? "ON" : "OFF"}` : ""),
+      before: { familyDiscountPercent: before.familyDiscountPercent, trialDays: before.trialDays, salesSwitch: before.salesSwitch },
+      after: { changes, removeCurrencies, familyDiscountPercent, trialDays, salesEnabled, retiredRows: removed },
       request,
     });
-    return ok(after, changed || removed || familyDiscountPercent !== undefined || trialChanged ? "Prices saved" : "Nothing changed");
+    return ok(
+      after,
+      changed || removed || familyDiscountPercent !== undefined || trialChanged || salesChanged ? "Saved" : "Nothing changed"
+    );
   } catch (err) {
     return billingErrorResponse(err, "admin/billing/prices");
   }

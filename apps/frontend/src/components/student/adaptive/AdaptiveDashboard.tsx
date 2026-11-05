@@ -791,7 +791,7 @@ export default function AdaptiveDashboard() {
                     Recommended next steps
                   </h2>
                   <p className={styles.sectionLead}>
-                    Personalised next steps and Smart Practice come with the Core, Plus and Ultra memberships.{" "}
+                    Personalised next steps and Smart Practice aren&apos;t part of your membership.{" "}
                     <Link href="/student/membership">See membership plans →</Link>
                   </p>
                 </div>

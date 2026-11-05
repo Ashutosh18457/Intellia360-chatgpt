@@ -1,6 +1,7 @@
 /**
- * Administrator views and actions: the price book, every purchase,
- * complimentary grants and a manual sync with Razorpay.
+ * Administrator views and actions: the price book and sales switch, every
+ * purchase (cancel, extend, change), complimentary grants and a manual sync
+ * with Razorpay.
  */
 import { isValidPlan, productForTier, type BillingProduct, type PlanTier } from "@intellia360/shared/billing/plans";
 import type {
@@ -8,11 +9,13 @@ import type {
   AdminPriceBook,
   AdminSubscriptionRow,
 } from "@intellia360/shared/types/api/billing";
-import { billingEnabled, DAY_MS, razorpayKeys } from "./config";
+import { DAY_MS, razorpayKeys, serverLocksSales } from "./config";
 import { BillingError, type BillingDb, type BillingDeps } from "./deps";
 import { activePrices, currentPrices, ensurePriceBook } from "./catalog";
 import { FINAL_STATUSES, syncPurchase, toSubscriptionView } from "./subscriptions";
-import type { SubscriptionRow } from "./access";
+import { purchaseAccess, type SubscriptionRow } from "./access";
+import { cancelRecord, schedulePlanChange } from "./checkout";
+import { salesOpen } from "./state";
 
 export async function adminPriceBook(db: BillingDb): Promise<AdminPriceBook> {
   const settings = await ensurePriceBook(db);
@@ -34,7 +37,9 @@ export async function adminPriceBook(db: BillingDb): Promise<AdminPriceBook> {
     familyDiscountPercent: settings.familyDiscountPercent,
     trialDays: settings.trialDays,
     gatewayConfigured: razorpayKeys() !== null,
-    billingEnabled: billingEnabled(),
+    billingEnabled: await salesOpen(db),
+    salesSwitch: settings.salesSwitch,
+    serverLocked: serverLocksSales(),
   };
 }
 
@@ -107,6 +112,93 @@ export async function createGrant(
       grantedBy: admin.email,
     },
   });
+}
+
+/**
+ * Give every learner account (students and parents) the same complimentary
+ * access — the launch-day grace, or access for a whole school. Returns how
+ * many grants were written.
+ */
+export async function createGrantForAllLearners(
+  db: BillingDb,
+  admin: { email: string },
+  input: { tier: PlanTier; days: number; reason?: string | null },
+  now: Date
+): Promise<number> {
+  const product = productForTier(input.tier);
+  if (!isValidPlan(product, input.tier)) throw new BillingError("Unknown plan.");
+  if (!Number.isInteger(input.days) || input.days < 1 || input.days > 3660) {
+    throw new BillingError("Days must be a whole number from 1 to 3660.");
+  }
+  const learners = await db.user.findMany({
+    where: { role: { in: ["STUDENT", "PARENT"] }, deletedAt: null },
+    select: { id: true },
+  });
+  if (learners.length === 0) return 0;
+  const validUntil = new Date(now.getTime() + input.days * DAY_MS);
+  const reason = input.reason?.trim() || null;
+  const result = await db.membershipGrant.createMany({
+    data: learners.map((u) => ({ userId: u.id, product, tier: input.tier, validUntil, reason, grantedBy: admin.email })),
+  });
+  return result.count;
+}
+
+// ─── Managing a customer's purchase ───────────────────────────────────────────
+
+async function purchase(deps: BillingDeps, id: string): Promise<SubscriptionRow> {
+  const record = (await deps.db.membershipSubscription.findUnique({ where: { id } })) as SubscriptionRow | null;
+  if (!record) throw new BillingError("Purchase not found.", 404);
+  return record;
+}
+
+/** Cancel any customer's purchase: at the end of the paid period, or now (access ends at once). */
+export async function adminCancelPurchase(deps: BillingDeps, id: string, endAccessNow: boolean): Promise<SubscriptionRow> {
+  if (!razorpayKeys()) throw new BillingError("Razorpay keys are not configured.", 503);
+  return cancelRecord(deps, await purchase(deps, id), { endAccessNow });
+}
+
+/**
+ * Extend a customer's access by `days`, free of charge, from the end of what
+ * they have now. Written as grants for each learner on the purchase, so
+ * Razorpay's own billing dates are left alone.
+ */
+export async function adminExtendPurchase(
+  deps: BillingDeps,
+  admin: { email: string },
+  id: string,
+  days: number
+): Promise<number> {
+  if (!Number.isInteger(days) || days < 1 || days > 3660) throw new BillingError("Days must be a whole number from 1 to 3660.");
+  const record = await purchase(deps, id);
+  const now = deps.now();
+  const until = purchaseAccess(record, now).until;
+  const from = until && until > now ? until : now;
+  const validUntil = new Date(from.getTime() + days * DAY_MS);
+  for (const userId of record.learnerIds) {
+    await deps.db.membershipGrant.create({
+      data: {
+        userId,
+        product: record.product,
+        tier: record.tier,
+        validUntil,
+        reason: `Extension of ${record.gatewayId} by ${days} day${days === 1 ? "" : "s"}`,
+        grantedBy: admin.email,
+      },
+    });
+  }
+  return record.learnerIds.length;
+}
+
+/** Change any customer's level or learners from their next renewal (as they could themselves). */
+export async function adminChangePurchase(
+  deps: BillingDeps,
+  id: string,
+  input: { tier: PlanTier; learnerIds: string[] }
+): Promise<SubscriptionRow> {
+  const record = await purchase(deps, id);
+  const payer = await deps.db.user.findUnique({ where: { id: record.payerUserId }, select: { id: true, name: true, email: true } });
+  if (!payer) throw new BillingError("The payer's account no longer exists.", 404);
+  return schedulePlanChange(deps, { userId: payer.id, name: payer.name, email: payer.email }, id, input);
 }
 
 export async function revokeGrant(db: BillingDb, id: string, now: Date) {

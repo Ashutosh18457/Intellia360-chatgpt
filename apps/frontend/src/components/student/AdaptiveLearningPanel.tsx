@@ -262,8 +262,7 @@ export default function AdaptiveLearningPanel() {
               <h3 className={styles.sectionTitle}>Recommended for you</h3>
               {data.recommendationsLocked ? (
                 <p className={styles.muted}>
-                  Personalised recommendations and Smart Practice come with the Core, Plus and Ultra
-                  memberships.{" "}
+                  Personalised recommendations and Smart Practice aren&apos;t part of your membership.{" "}
                   <Link href="/student/membership" className={styles.linkButton}>
                     See plans →
                   </Link>

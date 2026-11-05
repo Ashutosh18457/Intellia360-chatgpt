@@ -20,6 +20,7 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { requireStudentSession } from "@/lib/student/require-student-session";
+import { requireMembership } from "@/lib/billing/guards";
 import { db } from "@/lib/db";
 import { buildQuiz, questionIdsForQuiz } from "@/lib/student/practice-quiz";
 import { createQuizSession } from "@/lib/adaptive/quiz-session";
@@ -42,6 +43,8 @@ function notFound() {
 export async function GET(request: Request, { params }: Params) {
   const { session, errorResponse } = await requireStudentSession();
   if (errorResponse) return errorResponse;
+  const needsPlan = await requireMembership(session);
+  if (needsPlan) return needsPlan;
 
   const { quizId } = await params;
   // Practice ids embed a lesson id, which teachers enter freely on assignments,

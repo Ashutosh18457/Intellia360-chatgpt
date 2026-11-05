@@ -256,7 +256,7 @@ export default function IntelliaPlayPage() {
               IntelliaPlay is a <span>separate add-on</span>
             </h2>
             <p>
-              The IntelliaPlay section of the student portal is sold on its own: add it to a free account or to any
+              The IntelliaPlay section of the student portal is sold on its own: buy it by itself or with any
               membership, monthly or annually, for each child you choose.
             </p>
           </div>

@@ -21,6 +21,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireStudentSession } from "@/lib/student/require-student-session";
+import { requireMembership } from "@/lib/billing/guards";
 import { db } from "@/lib/db";
 import { gradeQuiz, xpForScore } from "@/lib/student/practice-quiz";
 import { submitQuizSession } from "@/lib/adaptive/quiz-session";
@@ -46,6 +47,8 @@ function fail(status: number, message: string) {
 export async function POST(request: NextRequest) {
   const { session, errorResponse } = await requireStudentSession();
   if (errorResponse) return errorResponse;
+  const needsPlan = await requireMembership(session);
+  if (needsPlan) return needsPlan;
 
   let body: unknown;
   try {

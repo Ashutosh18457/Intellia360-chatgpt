@@ -8,6 +8,7 @@ import { planDisplayName, type PlanTier } from "@intellia360/shared/billing/plan
 import { sendBillingEmail } from "@/lib/auth/email";
 import type { BillingDeps } from "./deps";
 import type { SubscriptionRow } from "./access";
+import { readPlans } from "./state";
 
 const MEMBERSHIP_PAGE = "/student/membership";
 
@@ -37,7 +38,7 @@ export async function notifyPaymentReceived(deps: BillingDeps, record: Subscript
   try {
     const payer = await payerOf(deps, record);
     if (!payer) return;
-    const plan = planDisplayName(record.tier as PlanTier);
+    const plan = planDisplayName(record.tier as PlanTier, await readPlans(deps.db));
     const amount = formatMoney(amountMinor, currency, undefined, { keepDecimals: true });
     await inApp(deps, payer.id, `Payment received: ${amount}`, `Thank you! ${plan} is active.`);
     await sendBillingEmail(payer.email, payer.name, {
@@ -56,7 +57,7 @@ export async function notifyPaymentFailed(deps: BillingDeps, record: Subscriptio
   try {
     const payer = await payerOf(deps, record);
     if (!payer) return;
-    const plan = planDisplayName(record.tier as PlanTier);
+    const plan = planDisplayName(record.tier as PlanTier, await readPlans(deps.db));
     const until = record.graceUntil ? record.graceUntil.toDateString() : "a few days";
     await inApp(deps, payer.id, `We couldn't renew ${plan}`, `Your bank declined the renewal. Access continues until ${until} while we retry.`);
     await sendBillingEmail(payer.email, payer.name, {
@@ -83,7 +84,7 @@ export async function notifyTrialStarted(deps: BillingDeps, record: Subscription
   try {
     const payer = await payerOf(deps, record);
     if (!payer || !record.trialEndsAt) return;
-    const plan = planDisplayName(record.tier as PlanTier);
+    const plan = planDisplayName(record.tier as PlanTier, await readPlans(deps.db));
     const ends = record.trialEndsAt.toUTCString().replace(/ GMT$/, " UTC");
     const amount = formatMoney(record.amountMinor, record.currency, undefined, { keepDecimals: true });
     const period = record.interval === "MONTHLY" ? "month" : "year";
