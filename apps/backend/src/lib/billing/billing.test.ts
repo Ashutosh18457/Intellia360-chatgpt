@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db", () => ({ db: {} }));
 
 import { formatMoney, minorToMajorString, toMinorUnits } from "@intellia360/shared/billing/currencies";
-import { allowedCurrencies, guessCountryFromLocales } from "@intellia360/shared/billing/countries";
+import { allowedCurrencies, searchCountries } from "@intellia360/shared/billing/countries";
 import { extraSeatMinor, seatTotalMinor } from "@intellia360/shared/billing/plans";
 import { createFakeDb, type Row } from "@/lib/adaptive/test-support/fake-db";
 import { hmacHex, verifyOrderSignature, verifySubscriptionSignature, verifyWebhookSignature } from "./signatures";
@@ -17,7 +17,10 @@ import {
   retireCurrency,
   setTrialDays,
 } from "./catalog";
-import { combineAccess, learnerAccess, purchaseAccess, type SubscriptionRow } from "./access";
+import { combineAccess, learnerAccess, membershipAccess, purchaseAccess, type SubscriptionRow } from "./access";
+import { readPlans, salesOpen, savePlans } from "./state";
+import { adminCancelPurchase, adminExtendPurchase, createGrantForAllLearners } from "./admin";
+import { setSalesSwitch } from "./catalog";
 import { consumeAllowance, releaseAllowance } from "./quota";
 import { addInterval, subscriptionUpdate } from "./subscriptions";
 import { billingOverview, cancelPurchase, schedulePlanChange, startCheckout, verifyCheckout } from "./checkout";
@@ -99,9 +102,9 @@ function setup() {
     now: () => NOW,
   };
   const users: Row[] = [
-    { id: "parent", name: "Priya", email: "priya@example.com" },
-    { id: "kid1", name: "Aarav", email: "aarav@example.com" },
-    { id: "kid2", name: "Diya", email: "diya@example.com" },
+    { id: "parent", name: "Priya", email: "priya@example.com", role: "PARENT", deletedAt: null },
+    { id: "kid1", name: "Aarav", email: "aarav@example.com", role: "STUDENT", deletedAt: null },
+    { id: "kid2", name: "Diya", email: "diya@example.com", role: "STUDENT", deletedAt: null },
   ];
   fake.table("user").push(...users);
   fake.table("familyLink").push(
@@ -192,10 +195,11 @@ describe("countries", () => {
     expect(allowedCurrencies("IN", ["USD"])).toEqual([]);
   });
 
-  it("guesses a country from browser locales", () => {
-    expect(guessCountryFromLocales(["en-IN", "en"])).toBe("IN");
-    expect(guessCountryFromLocales(["en", "de-DE"])).toBe("DE");
-    expect(guessCountryFromLocales(["en"])).toBeNull();
+  it("finds countries by name or code for the picker", () => {
+    expect(searchCountries("ind")[0].code).toBe("IN");
+    expect(searchCountries("united").map((c) => c.code)).toEqual(expect.arrayContaining(["GB", "US", "AE"]));
+    expect(searchCountries("GB")[0].code).toBe("GB");
+    expect(searchCountries("").length).toBeGreaterThan(200);
   });
 });
 
@@ -462,13 +466,15 @@ describe("checkout", () => {
 
   it("cancels at the period end and schedules a change for the renewal", async () => {
     const { deps, rp, fake, payer } = setup();
-    const session = await startCheckout(deps, payer, { ...request, learnerIds: ["kid1"], tier: "CORE" });
+    const session = await startCheckout(deps, payer, { ...request, learnerIds: ["kid1"], tier: "PLUS" });
     const s = rp.subs.get(session.subscriptionId!)!;
     Object.assign(s, { status: "active", current_start: unix(NOW), current_end: unix(new Date(NOW.getTime() + 365 * DAY)) });
     fake.table("membershipSubscription")[0].status = "ACTIVE";
 
-    const changed = await schedulePlanChange(deps, payer, session.recordId, { tier: "PLUS", learnerIds: ["kid1", "kid2"] });
-    expect(changed.pendingChange).toMatchObject({ tier: "PLUS", seats: 2, amountMinor: 299900 + 224900 });
+    // A level that is off sale can't be switched to.
+    await expect(schedulePlanChange(deps, payer, session.recordId, { tier: "CORE", learnerIds: ["kid1"] })).rejects.toThrow(/not on sale/);
+    const changed = await schedulePlanChange(deps, payer, session.recordId, { tier: "ULTRA", learnerIds: ["kid1", "kid2"] });
+    expect(changed.pendingChange).toMatchObject({ tier: "ULTRA", seats: 2, amountMinor: 419900 + 314900 });
     expect(rp.updateSubscription).toHaveBeenCalledWith(session.subscriptionId, expect.objectContaining({ schedule_change_at: "cycle_end" }));
 
     const cancelled = await cancelPurchase(deps, payer, session.recordId);
@@ -581,20 +587,20 @@ describe("refunds", () => {
   it("writes a REFUNDED row and ends the pass", async () => {
     const { deps, rp, fake, payer } = setup();
     const session = await startCheckout(deps, payer, {
-      product: "MEMBERSHIP", tier: "CORE", interval: "MONTHLY", mode: "PASS", learnerIds: ["kid1"], country: "IN", currency: "INR",
+      product: "MEMBERSHIP", tier: "PLUS", interval: "MONTHLY", mode: "PASS", learnerIds: ["kid1"], country: "IN", currency: "INR",
     });
     rp.payments.set("pay_r", {
-      id: "pay_r", amount: 29900, currency: "INR", status: "captured", order_id: session.orderId!, invoice_id: null, created_at: unix(NOW),
+      id: "pay_r", amount: 49900, currency: "INR", status: "captured", order_id: session.orderId!, invoice_id: null, created_at: unix(NOW),
     });
     await verifyCheckout(deps, payer, {
       recordId: session.recordId, razorpay_payment_id: "pay_r", razorpay_signature: hmacHex(KEY_SECRET, `${session.orderId}|pay_r`),
     });
     const paymentRow = fake.table("payment")[0];
-    expect(paymentRow.amount).toBe(299);
+    expect(paymentRow.amount).toBe(499);
 
     await refundLedgerPayment(deps, { email: "admin@example.com" }, paymentRow.id);
     const refund = fake.table("payment").find((p) => p.kind === "REFUND")!;
-    expect(refund).toMatchObject({ status: "REFUNDED", refundOf: paymentRow.id, amountMinor: 29900, amount: 299 });
+    expect(refund).toMatchObject({ status: "REFUNDED", refundOf: paymentRow.id, amountMinor: 49900, amount: 499 });
     expect(fake.table("membershipSubscription")[0].status).toBe("REFUNDED");
     expect((await learnerAccess(deps.db, "kid1", NOW)).tier).toBe("FREE");
     await expect(refundLedgerPayment(deps, { email: "a" }, paymentRow.id)).rejects.toMatchObject({ status: 409 });
@@ -606,7 +612,7 @@ describe("refunds", () => {
 describe("free trial", () => {
   const trialRequest = {
     product: "MEMBERSHIP" as const,
-    tier: "CORE" as const,
+    tier: "PLUS" as const,
     interval: "ANNUAL" as const,
     mode: "AUTO_RENEW" as const,
     learnerIds: ["kid1"],
@@ -650,8 +656,8 @@ describe("free trial", () => {
     });
     expect(notices()).toHaveLength(1);
 
-    expect((await learnerAccess(deps.db, "kid1", NOW)).tier).toBe("CORE");
-    expect((await learnerAccess(deps.db, "kid1", new Date(TRIAL_END.getTime() + 6 * 3600_000))).tier).toBe("CORE");
+    expect((await learnerAccess(deps.db, "kid1", NOW)).tier).toBe("PLUS");
+    expect((await learnerAccess(deps.db, "kid1", new Date(TRIAL_END.getTime() + 6 * 3600_000))).tier).toBe("PLUS");
     expect((await learnerAccess(deps.db, "kid1", new Date(TRIAL_END.getTime() + 13 * 3600_000))).tier).toBe("FREE");
   });
 
@@ -681,9 +687,9 @@ describe("free trial", () => {
     const cancelled = await cancelPurchase(deps, payer, session.recordId);
     expect(rp.cancelSubscription).toHaveBeenCalledWith(session.subscriptionId, false);
     expect(cancelled).toMatchObject({ status: "CANCELLED", currentPeriodEnd: TRIAL_END, cancelAtPeriodEnd: true });
-    expect((await learnerAccess(deps.db, "kid1", new Date(TRIAL_END.getTime() - DAY))).tier).toBe("CORE");
+    expect((await learnerAccess(deps.db, "kid1", new Date(TRIAL_END.getTime() - DAY))).tier).toBe("PLUS");
     expect((await learnerAccess(deps.db, "kid1", TRIAL_END)).tier).toBe("FREE");
-    await expect(schedulePlanChange(deps, payer, session.recordId, { tier: "PLUS", learnerIds: ["kid1"] })).rejects.toThrow();
+    await expect(schedulePlanChange(deps, payer, session.recordId, { tier: "ULTRA", learnerIds: ["kid1"] })).rejects.toThrow();
   });
 
   it("gives no grace period when the first charge after a trial fails", async () => {
@@ -729,5 +735,105 @@ describe("webhook secret rotation", () => {
     } finally {
       delete process.env.RAZORPAY_WEBHOOK_SECRET_PREVIOUS;
     }
+  });
+});
+
+// ─── Plans, the paywall and the sales switch ─────────────────────────────────
+
+describe("plans administrators control", () => {
+  const plusUpdate = (over: Record<string, unknown> = {}) => ({
+    tier: "PLUS",
+    name: "Plus",
+    tagline: "All of it",
+    highlights: ["Every lesson"],
+    onSale: true,
+    featured: true,
+    sortOrder: 2,
+    limits: { aiTutorPerDay: 10, learningPath: true, gemMultiplier: 4, monthlyBonusGems: 0, prioritySupport: false },
+    ...over,
+  });
+
+  it("sells only Plus and Ultra by default, with no prices until a country is chosen", async () => {
+    const { deps, payer } = setup();
+    const noCountry = await buildCatalog(deps.db, {});
+    expect(noCountry.plans.map((p) => p.tier)).toEqual(["PLUS", "ULTRA", "INTELLIAPLAY"]);
+    expect(noCountry).toMatchObject({ country: null, currency: null, prices: [], allowedCurrencies: [] });
+    const india = await buildCatalog(deps.db, { country: "IN" });
+    expect(new Set(india.prices.map((p) => p.tier))).toEqual(new Set(["PLUS", "ULTRA", "INTELLIAPLAY"]));
+    await expect(
+      startCheckout(deps, payer, {
+        product: "MEMBERSHIP", tier: "CORE", interval: "ANNUAL", mode: "AUTO_RENEW", learnerIds: ["kid1"], country: "IN", currency: "INR",
+      })
+    ).rejects.toThrow(/not on sale/);
+  });
+
+  it("applies edited limits and names at once, and keeps one membership on sale", async () => {
+    const { deps, fake } = setup();
+    fake.table("membershipGrant").push({ id: "g", userId: "kid1", product: "MEMBERSHIP", tier: "PLUS", validUntil: new Date(NOW.getTime() + DAY), revokedAt: null });
+    await savePlans(deps.db, [plusUpdate({ name: "Pro" })], "admin@example.com");
+    const access = await membershipAccess(deps.db, { userId: "kid1", role: "STUDENT" }, NOW);
+    expect(access.limits).toMatchObject({ aiTutorPerDay: 10, gemMultiplier: 4 });
+    expect((await readPlans(deps.db)).find((p) => p.tier === "PLUS")?.name).toBe("Pro");
+
+    await expect(
+      savePlans(deps.db, [plusUpdate({ onSale: false }), { ...plusUpdate({ onSale: false }), tier: "ULTRA", featured: false, sortOrder: 3 }], "a")
+    ).rejects.toThrow(/At least one membership plan/);
+    await expect(savePlans(deps.db, [plusUpdate({ name: "  " })], "a")).rejects.toThrow(/name/);
+    // Core can be put back on sale.
+    await savePlans(deps.db, [{ ...plusUpdate({ name: "Core", featured: false, sortOrder: 1 }), tier: "CORE" }], "a");
+    expect((await buildCatalog(deps.db, { country: "IN" })).plans.map((p) => p.tier)).toEqual(["CORE", "PLUS", "ULTRA", "INTELLIAPLAY"]);
+  });
+
+  it("locks learners without a membership once sales are open", async () => {
+    const { deps, fake } = setup();
+    expect(await membershipAccess(deps.db, { userId: "kid1", role: "STUDENT" }, NOW)).toMatchObject({
+      billingEnabled: true, hasMembership: false, tier: "FREE", limits: { aiTutorPerDay: 0, learningPath: false },
+    });
+    expect((await membershipAccess(deps.db, { userId: "admin", role: "ADMIN" }, NOW)).hasMembership).toBe(true);
+    fake.table("membershipGrant").push({ id: "g", userId: "kid1", product: "MEMBERSHIP", tier: "ULTRA", validUntil: new Date(NOW.getTime() + DAY), revokedAt: null });
+    expect(await membershipAccess(deps.db, { userId: "kid1", role: "STUDENT" }, NOW)).toMatchObject({ hasMembership: true, tier: "ULTRA" });
+  });
+
+  it("follows the admin sales switch, which the server can only force off", async () => {
+    const { deps } = setup();
+    expect(await salesOpen(deps.db)).toBe(true); // BILLING_ENABLED=true and the switch never set
+    await setSalesSwitch(deps.db, false, "admin@example.com");
+    expect(await salesOpen(deps.db)).toBe(false);
+    expect((await membershipAccess(deps.db, { userId: "kid1", role: "STUDENT" }, NOW)).hasMembership).toBe(true);
+    await setSalesSwitch(deps.db, true, "admin@example.com");
+    process.env.BILLING_ENABLED = "false";
+    expect(await salesOpen(deps.db)).toBe(false);
+    delete process.env.BILLING_ENABLED;
+    expect(await salesOpen(deps.db)).toBe(true); // the switch alone decides when the server says nothing
+  });
+});
+
+describe("administrators managing a customer", () => {
+  it("cancels now, extends and gives everyone access", async () => {
+    const { deps, rp, fake, payer } = setup();
+    const session = await startCheckout(deps, payer, {
+      product: "MEMBERSHIP", tier: "PLUS", interval: "ANNUAL", mode: "AUTO_RENEW", learnerIds: ["kid1"], country: "IN", currency: "INR",
+    });
+    Object.assign(rp.subs.get(session.subscriptionId!)!, {
+      status: "active", paid_count: 1, current_start: unix(NOW), current_end: unix(new Date(NOW.getTime() + 365 * DAY)),
+    });
+    fake.table("membershipSubscription")[0].status = "ACTIVE";
+    fake.table("membershipSubscription")[0].currentPeriodEnd = new Date(NOW.getTime() + 365 * DAY);
+
+    // Extend: 30 days after the paid year, as a grant.
+    await adminExtendPurchase(deps, { email: "admin@example.com" }, session.recordId, 30);
+    const grant = fake.table("membershipGrant").find((g) => g.userId === "kid1")!;
+    expect(grant).toMatchObject({ tier: "PLUS", grantedBy: "admin@example.com" });
+    expect((grant.validUntil as Date).getTime()).toBe(NOW.getTime() + 395 * DAY);
+
+    // Cancel now: the purchase stops granting at once (the extension grant is separate).
+    const cancelled = await adminCancelPurchase(deps, session.recordId, true);
+    expect(rp.cancelSubscription).toHaveBeenCalledWith(session.subscriptionId, false);
+    expect(cancelled).toMatchObject({ status: "CANCELLED", cancelAtPeriodEnd: false });
+    expect(purchaseAccess(cancelled, new Date(NOW.getTime() + 1000)).grants).toBe(false);
+
+    // Everyone: one grant per student and parent account.
+    expect(await createGrantForAllLearners(deps.db, { email: "admin@example.com" }, { tier: "PLUS", days: 30, reason: "Launch" }, NOW)).toBe(3);
+    expect((await membershipAccess(deps.db, { userId: "kid2", role: "STUDENT" }, NOW)).hasMembership).toBe(true);
   });
 });

@@ -195,6 +195,12 @@ function delegate(t: Tables, name: string, hooks: FakeHooks) {
       }
       return ops.create({ data: create });
     },
+    async createMany(args: Args = {}) {
+      // createMany takes a list of rows where every other operation takes one.
+      const data = (args.data ?? []) as unknown as Record<string, unknown>[];
+      for (const row of data) await ops.create({ data: row });
+      return { count: data.length };
+    },
     async count({ where }: Args = {}) {
       return rows().filter((r) => matches(r, where)).length;
     },

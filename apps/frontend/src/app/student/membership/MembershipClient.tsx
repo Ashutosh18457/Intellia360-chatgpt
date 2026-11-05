@@ -14,9 +14,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  INTELLIAPLAY_INFO,
-  PAID_TIERS,
-  TIER_INFO,
+  defaultPlan,
   extraSeatMinor,
   intervalLabel,
   planDisplayName,
@@ -24,6 +22,7 @@ import {
   type BillingMode,
   type BillingProduct,
   type MembershipTier,
+  type PlanConfig,
   type PlanTier,
 } from "@intellia360/shared/billing/plans";
 import { currencyExponent, formatMoney } from "@intellia360/shared/billing/currencies";
@@ -46,6 +45,7 @@ import {
   planTotal,
   unlinkFamilyMember,
   useMembership,
+  loadRegion,
   verifyCheckout,
   viewerLocale,
 } from "@/lib/billing";
@@ -54,15 +54,15 @@ import styles from "./membership.module.css";
 
 type Notice = { kind: "ok" | "error" | "info"; text: string } | null;
 
-const TIER_CHOICES = PAID_TIERS;
 
 const date = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString(viewerLocale(), { day: "numeric", month: "short", year: "numeric" }) : "";
 
 const money = (minor: number, currency: string) => formatMoney(minor, currency, viewerLocale(), { keepDecimals: true });
 
-function tierLabel(tier: MembershipTier) {
-  return TIER_INFO[tier].name;
+function tierLabel(tier: MembershipTier, plans: readonly PlanConfig[]) {
+  if (tier === "FREE") return "No membership";
+  return (plans.find((p) => p.tier === tier) ?? defaultPlan(tier)).name;
 }
 
 function statusLine(sub: BillingSubscriptionView): { text: string; tone: "good" | "warn" | "muted" } {
@@ -121,15 +121,21 @@ function useInitialChoice() {
 
 export default function MembershipClient() {
   const initial = useInitialChoice();
-  const { refresh: refreshAccess } = useMembership();
+  const { access: myAccess, refresh: refreshAccess } = useMembership();
   const { catalog, error: catalogError, setCountry, setCurrency } = useCatalog();
+  const plans = catalog?.plans ?? [];
 
   const [overview, setOverview] = useState<BillingOverview | null>(null);
   const [loadError, setLoadError] = useState("");
   const [notice, setNotice] = useState<Notice>(null);
 
   // Buy form
-  const [tier, setTier] = useState<PlanTier>(initial.tier ?? "PLUS");
+  const [pickedTier, setTier] = useState<PlanTier | null>(initial.tier);
+  const tier: PlanTier =
+    (pickedTier && plans.some((p) => p.tier === pickedTier) ? pickedTier : null) ??
+    plans.find((p) => p.featured && p.product === "MEMBERSHIP")?.tier ??
+    plans.find((p) => p.product === "MEMBERSHIP")?.tier ??
+    "PLUS";
   const [interval, setBillingInterval] = useState<BillingInterval>(initial.interval ?? "ANNUAL");
   const [mode, setMode] = useState<BillingMode>("AUTO_RENEW");
   // Start with the free trial when every chosen learner can have one.
@@ -150,8 +156,9 @@ export default function MembershipClient() {
     }
     setLoadError("");
     setOverview(res.data);
+    if (res.data.profile && !loadRegion()) setCountry(res.data.profile.country);
     return res.data;
-  }, []);
+  }, [setCountry]);
 
   const reload = useCallback(() => fetchBillingOverview().then(applyOverview), [applyOverview]);
 
@@ -203,6 +210,7 @@ export default function MembershipClient() {
   const canBuy =
     overview?.billingEnabled === true &&
     overview.gatewayConfigured &&
+    !!catalog?.country &&
     !!catalog?.currency &&
     seats > 0 &&
     seats <= (catalog?.maxSeats ?? 4) &&
@@ -220,7 +228,7 @@ export default function MembershipClient() {
   };
 
   const pay = async () => {
-    if (!catalog?.currency || !canBuy) return;
+    if (!catalog?.currency || !catalog.country || !canBuy) return;
     setBusy(true);
     setNotice({ kind: "info", text: "Opening secure payment…" });
 
@@ -274,10 +282,10 @@ export default function MembershipClient() {
       trialEnd && live
         ? {
             kind: "ok",
-            text: `Your free trial of ${planDisplayName(tier)} has started. Nothing is charged until ${date(trialEnd)} — cancel before then and you pay nothing.`,
+            text: `Your free trial of ${planDisplayName(tier, plans)} has started. Nothing is charged until ${date(trialEnd)} — cancel before then and you pay nothing.`,
           }
         : live
-          ? { kind: "ok", text: `Thank you! ${planDisplayName(tier)} is now active.` }
+          ? { kind: "ok", text: `Thank you! ${planDisplayName(tier, plans)} is now active.` }
           : { kind: "info", text: "Payment confirmed. Access switches on as soon as Razorpay confirms — usually within a minute." }
     );
     setBusy(false);
@@ -295,6 +303,14 @@ export default function MembershipClient() {
           </p>
         </div>
       </header>
+
+      {myAccess?.billingEnabled && !myAccess.hasMembership && (
+        <p className={`${styles.notice} ${styles.notice_info}`}>
+          {catalog && catalog.trialDays > 0
+            ? `Start your ${catalog.trialDays}-day free trial below to use Intellia360. Lessons, quizzes, games and the AI Tutor are part of a membership.`
+            : "Choose a plan below to use Intellia360. Lessons, quizzes, games and the AI Tutor are part of a membership."}
+        </p>
+      )}
 
       {notice && (
         <p className={`${styles.notice} ${styles[`notice_${notice.kind}`]}`} role={notice.kind === "error" ? "alert" : "status"}>
@@ -322,7 +338,7 @@ export default function MembershipClient() {
                   {l.self && <span className={styles.muted}> (you)</span>}
                 </span>
                 <span className={`${styles.badge} ${l.membershipTier === "FREE" ? styles.badgeMuted : styles.badgeTier}`}>
-                  {tierLabel(l.membershipTier)}
+                  {tierLabel(l.membershipTier, plans)}
                 </span>
                 <span className={`${styles.badge} ${l.intelliaPlay ? styles.badgePlay : styles.badgeMuted}`}>
                   {l.intelliaPlay ? "IntelliaPlay" : "No IntelliaPlay"}
@@ -356,6 +372,7 @@ export default function MembershipClient() {
               <PlanRow
                 key={sub.id}
                 sub={sub}
+                plans={plans}
                 learners={learners}
                 onDone={async (n) => {
                   setNotice(n);
@@ -375,7 +392,7 @@ export default function MembershipClient() {
         <div className={styles.field}>
           <span className={styles.label}>Plan</span>
           <div className={styles.choiceGrid} role="radiogroup" aria-label="Plan">
-            {[...TIER_CHOICES, "INTELLIAPLAY" as const].map((t) => (
+            {plans.map(({ tier: t, name, tagline, product: kind }) => (
               <button
                 key={t}
                 type="button"
@@ -384,8 +401,8 @@ export default function MembershipClient() {
                 className={`${styles.choice} ${tier === t ? styles.choiceOn : ""}`}
                 onClick={() => setTier(t)}
               >
-                <strong>{t === "INTELLIAPLAY" ? `🎮 ${INTELLIAPLAY_INFO.name}` : TIER_INFO[t].name}</strong>
-                <small>{t === "INTELLIAPLAY" ? "Add-on" : TIER_INFO[t].tagline}</small>
+                <strong>{kind === "INTELLIAPLAY" ? `🎮 ${name}` : name}</strong>
+                <small>{kind === "INTELLIAPLAY" ? "Add-on" : tagline}</small>
               </button>
             ))}
           </div>
@@ -439,7 +456,7 @@ export default function MembershipClient() {
           <span className={styles.label}>Where are you paying from?</span>
           <RegionPicker
             idPrefix="membership"
-            country={catalog?.country ?? "IN"}
+            country={catalog?.country ?? null}
             currency={catalog?.currency ?? null}
             allowedCurrencies={catalog?.allowedCurrencies ?? []}
             onCountryChange={setCountry}
@@ -447,7 +464,8 @@ export default function MembershipClient() {
             disabled={!catalog || busy}
           />
           {catalogError && <p className={styles.errorText}>{catalogError}</p>}
-          {catalog && !catalog.currency && <p className={styles.errorText}>Plans are not on sale in this country yet.</p>}
+          {catalog && !catalog.country && <p className={styles.hint}>Choose the country you are paying from to see prices and payment options.</p>}
+          {catalog?.country && !catalog.currency && <p className={styles.errorText}>Plans are not on sale in this country yet.</p>}
         </div>
 
         {trialOffered && seats > 0 && (
@@ -482,14 +500,16 @@ export default function MembershipClient() {
                   <span> / {intervalLabel(interval)}</span>
                 </p>
                 <p className={styles.muted}>
-                  {planDisplayName(tier)} · {money(base, catalog.currency)} for the first learner
+                  {planDisplayName(tier, plans)} · {money(base, catalog.currency)} for the first learner
                   {seats > 1 && extra !== null
                     ? ` + ${seats - 1} × ${money(extra, catalog.currency)} (${catalog.familyDiscountPercent}% family discount)`
                     : ""}
                 </p>
               </>
             ) : (
-              <p className={styles.muted}>Choose at least one learner to see the price.</p>
+              <p className={styles.muted}>
+                {catalog && !catalog.country ? "Choose your country to see the price." : "Choose at least one learner to see the price."}
+              </p>
             )}
           </div>
           <button type="button" className={styles.payButton} disabled={!canBuy} onClick={() => void pay()}>
@@ -551,10 +571,12 @@ export default function MembershipClient() {
 
 function PlanRow({
   sub,
+  plans,
   learners,
   onDone,
 }: {
   sub: BillingSubscriptionView;
+  plans: PlanConfig[];
   learners: BillingOverview["learners"];
   onDone: (notice: Notice) => Promise<void>;
 }) {
@@ -567,8 +589,8 @@ function PlanRow({
   const cancel = async () => {
     const end = date(sub.inTrial ? sub.trialEndsAt : sub.currentPeriodEnd);
     const question = sub.inTrial
-      ? `Cancel your free trial of ${planDisplayName(sub.tier)}? Nothing will be charged${end ? ` and you keep access until ${end}` : ""}.`
-      : `Stop auto-renewal of ${planDisplayName(sub.tier)}?${end ? ` You keep access until ${end}.` : ""}`;
+      ? `Cancel your free trial of ${planDisplayName(sub.tier, plans)}? Nothing will be charged${end ? ` and you keep access until ${end}` : ""}.`
+      : `Stop auto-renewal of ${planDisplayName(sub.tier, plans)}?${end ? ` You keep access until ${end}.` : ""}`;
     if (!window.confirm(question)) return;
     setBusy(true);
     const res = await cancelSubscription(sub.id);
@@ -594,7 +616,7 @@ function PlanRow({
     <li className={styles.planRow}>
       <div className={styles.planMain}>
         <p className={styles.planName}>
-          {planDisplayName(sub.tier)}
+          {planDisplayName(sub.tier, plans)}
           <span className={styles.muted}>
             {" "}· {sub.interval === "MONTHLY" ? "Monthly" : "Annual"} · {sub.mode === "AUTO_RENEW" ? "Auto-renew" : "Paid once"}
           </span>
@@ -605,7 +627,7 @@ function PlanRow({
         <p className={`${styles.status} ${styles[`status_${status.tone}`]}`}>{status.text}</p>
         {sub.pendingChange && (
           <p className={styles.muted}>
-            From the next renewal: {planDisplayName(sub.pendingChange.tier)} for {sub.pendingChange.seats} learner
+            From the next renewal: {planDisplayName(sub.pendingChange.tier, plans)} for {sub.pendingChange.seats} learner
             {sub.pendingChange.seats === 1 ? "" : "s"}, {money(sub.pendingChange.amountMinor, sub.currency)}.
           </p>
         )}
@@ -630,9 +652,11 @@ function PlanRow({
             <label className={styles.field}>
               <span className={styles.label}>Level</span>
               <select className={styles.select} value={newTier} onChange={(e) => setNewTier(e.target.value as PlanTier)}>
-                {TIER_CHOICES.map((t) => (
-                  <option key={t} value={t}>{TIER_INFO[t].name}</option>
-                ))}
+                {plans
+                  .filter((p) => p.product === "MEMBERSHIP")
+                  .map((p) => (
+                    <option key={p.tier} value={p.tier}>{p.name}</option>
+                  ))}
               </select>
             </label>
           )}

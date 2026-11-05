@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireStudentSession } from "@/lib/student/require-student-session";
+import { requireMembership } from "@/lib/billing/guards";
 import { db } from "@/lib/db";
 import { resolveActivityReward, KNOWN_ACTIVITY_TYPES } from "@/lib/student/rewards";
 import { gemMultiplier } from "@/lib/billing/rewards";
@@ -32,6 +33,8 @@ export async function POST(request: NextRequest) {
   try {
     const { session, errorResponse } = await requireStudentSession();
     if (errorResponse) return errorResponse;
+    const needsPlan = await requireMembership(session);
+    if (needsPlan) return needsPlan;
 
     const body = await request.json();
     const result = CompleteActivitySchema.safeParse(body);

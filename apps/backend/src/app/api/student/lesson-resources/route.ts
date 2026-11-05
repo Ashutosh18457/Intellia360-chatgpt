@@ -8,6 +8,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { requireStudentSession } from "@/lib/student/require-student-session";
+import { requireMembership } from "@/lib/billing/guards";
 import { db } from "@/lib/db";
 import { UnsafePathError } from "@/lib/content/curriculum-store";
 import {
@@ -41,6 +42,8 @@ async function withResults(userId: string, test: LessonTestSummary): Promise<Stu
 export async function GET(request: NextRequest) {
   const { session, errorResponse } = await requireStudentSession();
   if (errorResponse) return errorResponse;
+  const needsPlan = await requireMembership(session);
+  if (needsPlan) return needsPlan;
 
   const lessonId = request.nextUrl.searchParams.get("lessonId")?.trim();
   const grade = request.nextUrl.searchParams.get("grade")?.trim();

@@ -150,7 +150,20 @@ export async function POST(request: NextRequest) {
   //     given back if Groq fails, so a failed answer never costs a question.
   // --------------------------------------------------
 
-  const { limits } = await accessFor(session);
+  const access = await accessFor(session);
+  const { limits } = access;
+
+  if (!access.hasMembership) {
+    const response: AiTutorResponse = {
+      success: true,
+      answer: "🔒 The AI Tutor is part of your membership. Start your free trial or choose a plan to ask me anything! 🚀",
+      grade: studentGradeId,
+      lessonId,
+      accessAllowed: false,
+      requiresPurchase: true,
+    };
+    return NextResponse.json(response);
+  }
   const allowance = {
     userId: session.userId,
     feature: AI_TUTOR_FEATURE,

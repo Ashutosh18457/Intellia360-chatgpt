@@ -16,14 +16,14 @@
  * and never in CREATED, HALTED, PAUSED, EXPIRED or REFUNDED.
  */
 import {
-  TIER_LIMITS,
   UNRESTRICTED_LIMITS,
   higherTier,
   type MembershipTier,
 } from "@intellia360/shared/billing/plans";
 import type { UserRole } from "@intellia360/shared/types/auth";
 import type { MembershipAccess } from "@intellia360/shared/types/api/billing";
-import { billingEnabled, RENEWAL_BUFFER_MS, TRIAL_BUFFER_MS } from "./config";
+import { RENEWAL_BUFFER_MS, TRIAL_BUFFER_MS } from "./config";
+import { limitsFor, readPlans, salesOpen } from "./state";
 import type { BillingDb } from "./deps";
 import { dayKey, readAllowance, AI_TUTOR_FEATURE } from "./quota";
 
@@ -181,16 +181,18 @@ export async function learnerAccessMany(db: BillingDb, userIds: string[], now: D
 }
 
 /**
- * The access summary the API enforces and the portal shows. Administrators and
- * everyone while billing is off get everything, unlimited.
+ * The access summary the API enforces and the portal shows. Administrators,
+ * and everyone while sales are closed, get everything, unlimited. Once sales
+ * are open, a learner without a membership gets nothing (hasMembership false).
  */
 export async function membershipAccess(
   db: BillingDb,
   user: { userId: string; role: UserRole },
   now: Date
 ): Promise<MembershipAccess> {
-  const enabled = billingEnabled();
-  const [access, used] = await Promise.all([
+  const [enabled, plans, access, used] = await Promise.all([
+    salesOpen(db),
+    readPlans(db),
     learnerAccess(db, user.userId, now),
     readAllowance(db, user.userId, AI_TUTOR_FEATURE, dayKey(now)),
   ]);
@@ -198,9 +200,10 @@ export async function membershipAccess(
 
   return {
     billingEnabled: enabled,
+    hasMembership: open || access.tier !== "FREE",
     tier: user.role === "ADMIN" ? "ULTRA" : access.tier,
     intelliaPlay: open || access.intelliaPlay,
-    limits: open ? UNRESTRICTED_LIMITS : TIER_LIMITS[access.tier],
+    limits: open ? UNRESTRICTED_LIMITS : limitsFor(plans, access.tier),
     membershipEndsAt: access.membershipEndsAt?.toISOString() ?? null,
     intelliaPlayEndsAt: access.intelliaPlayEndsAt?.toISOString() ?? null,
     aiTutorUsedToday: used,

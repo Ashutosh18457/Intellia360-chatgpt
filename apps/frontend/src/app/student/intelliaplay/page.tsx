@@ -10,7 +10,7 @@
  */
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { INTELLIAPLAY_INFO } from "@intellia360/shared/billing/plans";
+import { defaultPlan } from "@intellia360/shared/billing/plans";
 import { formatMoney } from "@intellia360/shared/billing/currencies";
 import { apiFetch } from "@/lib/api";
 import { planTotal, viewerLocale } from "@/lib/billing";
@@ -40,6 +40,8 @@ export default function IntelliaPlaySectionPage() {
     };
   }, []);
 
+  // The add-on as administrators describe it (the shared default until the catalog loads).
+  const addon = catalog?.plans.find((p) => p.tier === "INTELLIAPLAY") ?? defaultPlan("INTELLIAPLAY");
   const monthly = catalog?.currency ? planTotal(catalog, "INTELLIAPLAY", "MONTHLY", 1) : null;
   const annual = catalog?.currency ? planTotal(catalog, "INTELLIAPLAY", "ANNUAL", 1) : null;
 
@@ -48,7 +50,7 @@ export default function IntelliaPlaySectionPage() {
       <section className={styles.hero}>
         <span className={styles.eyebrow}>🎮 IntelliaPlay</span>
         <h1 className={styles.title}>IntelliaPlay</h1>
-        <p className={styles.lead}>{INTELLIAPLAY_INFO.tagline}</p>
+        <p className={styles.lead}>{addon.tagline}</p>
       </section>
 
       {gate.state === "loading" && <p className={styles.muted}>Checking your access…</p>}
@@ -65,6 +67,9 @@ export default function IntelliaPlaySectionPage() {
             It isn&apos;t part of Free, Core, Plus or Ultra. Get it on its own or alongside any membership, for
             yourself or for each child you choose.
           </p>
+          {!catalog?.country && (
+            <p className={styles.muted}>Choose your country on the membership page to see the price.</p>
+          )}
           {catalog?.currency && monthly !== null && annual !== null && (
             <p className={styles.price}>
               {formatMoney(monthly, catalog.currency, viewerLocale())}/month

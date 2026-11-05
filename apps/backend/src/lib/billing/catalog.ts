@@ -1,15 +1,14 @@
 /**
  * The price book: what each plan costs, per currency, as administrators set it.
  *
- * A currency is on sale only when every plan (Core, Plus, Ultra, IntelliaPlay)
- * has both a monthly and an annual price in it, so a buyer never meets a
- * half-priced page. Edits write a new version and retire the old one; the
- * highest active version wins, so there is never a moment with no price.
+ * A currency is on sale only when every plan on sale has both a monthly and an
+ * annual price in it, so a buyer never meets a half-priced page. Edits write a
+ * new version and retire the old one; the highest active version wins, so
+ * there is never a moment with no price.
  */
 import {
   BILLING_INTERVALS,
   DEFAULT_FAMILY_DISCOUNT_PERCENT,
-  DEFAULT_TRIAL_DAYS,
   MAX_TRIAL_DAYS,
   DEFAULT_PRICE_BOOK,
   MAX_SEATS,
@@ -23,7 +22,18 @@ import { FALLBACK_CURRENCY, isSupportedCurrency, toMinorUnits } from "@intellia3
 import { HOME_CURRENCY, allowedCurrencies, cardRequired, getCountry } from "@intellia360/shared/billing/countries";
 import type { BillingCatalog, CatalogPrice } from "@intellia360/shared/types/api/billing";
 import { BillingError, isUniqueViolation, type BillingDb } from "./deps";
-import { billingEnabled } from "./config";
+import {
+  DEFAULT_SETTINGS,
+  SETTINGS_ID,
+  invalidateBillingState,
+  plansOnSale,
+  readPlans,
+  salesOpen,
+  settingsView,
+  type BillingSettingsView,
+} from "./state";
+
+export type { BillingSettingsView };
 
 export interface PriceRow {
   id: string;
@@ -39,25 +49,8 @@ export interface PriceRow {
   createdAt: Date;
 }
 
-const SETTINGS_ID = "global";
-
 /** The smallest price accepted, in minor units (Razorpay's floor is one unit). */
 const MIN_AMOUNT_MINOR: Record<string, number> = { INR: 100 };
-
-export interface BillingSettingsView {
-  familyDiscountPercent: number;
-  trialDays: number;
-}
-
-const settingsView = (row: { familyDiscountPercent: number; trialDays?: number | null }): BillingSettingsView => ({
-  familyDiscountPercent: row.familyDiscountPercent,
-  trialDays: row.trialDays ?? DEFAULT_TRIAL_DAYS,
-});
-
-const DEFAULT_SETTINGS: BillingSettingsView = {
-  familyDiscountPercent: DEFAULT_FAMILY_DISCOUNT_PERCENT,
-  trialDays: DEFAULT_TRIAL_DAYS,
-};
 
 /**
  * Billing settings, seeding the price book from DEFAULT_PRICE_BOOK the first
@@ -89,6 +82,7 @@ export async function ensurePriceBook(db: BillingDb): Promise<BillingSettingsVie
       }
     }
   }
+  invalidateBillingState(db);
   return DEFAULT_SETTINGS;
 }
 
@@ -118,12 +112,16 @@ export function findPrice(
   return currentPrices(rows).find((r) => key(r) === key(plan)) ?? null;
 }
 
-/** Currencies with a monthly and an annual price for every plan. */
-export function completeCurrencies(rows: PriceRow[]): string[] {
-  const needed = PRICED_PLANS.length * BILLING_INTERVALS.length;
+/** Currencies with a monthly and an annual price for every one of `tiers` (default: every plan). */
+export function completeCurrencies(
+  rows: PriceRow[],
+  tiers: readonly string[] = PRICED_PLANS.map((p) => p.tier)
+): string[] {
+  const needed = tiers.length * BILLING_INTERVALS.length;
+  if (needed === 0) return [];
   const counts = new Map<string, number>();
   for (const row of currentPrices(rows)) {
-    if (!isValidPlan(row.product, row.tier)) continue;
+    if (!isValidPlan(row.product, row.tier) || !tiers.includes(row.tier)) continue;
     counts.set(row.currency, (counts.get(row.currency) ?? 0) + 1);
   }
   return [...counts.entries()].filter(([, n]) => n >= needed).map(([c]) => c).sort();
@@ -140,30 +138,41 @@ export function toCatalogPrice(row: PriceRow): CatalogPrice {
   };
 }
 
-/** GET /api/billing/catalog: prices for one country, in the requested currency when allowed. */
+/**
+ * GET /api/billing/catalog: the plans on sale, and their prices for the
+ * country the buyer chose, in the requested currency when allowed. Without a
+ * country the plans come back with no prices: nothing is guessed.
+ */
 export async function buildCatalog(
   db: BillingDb,
-  input: { country: string; currency?: string | null }
+  input: { country?: string | null; currency?: string | null }
 ): Promise<BillingCatalog> {
   const settings = await ensurePriceBook(db);
-  const rows = await activePrices(db);
-  const priced = completeCurrencies(rows);
-  const country = getCountry(input.country)?.code ?? "US";
-  const allowed = allowedCurrencies(country, priced);
+  const [rows, plans, open] = await Promise.all([activePrices(db), readPlans(db), salesOpen(db)]);
+  const sale = plansOnSale(plans);
+  const tiers = sale.map((p) => p.tier);
+  const priced = completeCurrencies(rows, tiers);
+  const country = getCountry(input.country)?.code ?? null;
+  const allowed = country ? allowedCurrencies(country, priced) : [];
   const requested = input.currency?.toUpperCase();
   const currency = requested && allowed.includes(requested) ? requested : allowed[0] ?? null;
 
   return {
-    billingEnabled: billingEnabled(),
+    billingEnabled: open,
     country,
     currency,
+    plans: sale,
     allowedCurrencies: allowed,
     pricedCurrencies: priced,
     familyDiscountPercent: settings.familyDiscountPercent,
     maxSeats: MAX_SEATS,
     trialDays: settings.trialDays,
-    cardRequired: cardRequired(country),
-    prices: currency ? currentPrices(rows).filter((r) => r.currency === currency).map(toCatalogPrice) : [],
+    cardRequired: country ? cardRequired(country) : false,
+    prices: currency
+      ? currentPrices(rows)
+          .filter((r) => r.currency === currency && tiers.includes(r.tier as PlanTier))
+          .map(toCatalogPrice)
+      : [],
   };
 }
 
@@ -251,6 +260,7 @@ export async function setFamilyDiscount(db: BillingDb, percent: number, adminEma
     where: { id: SETTINGS_ID },
     data: { familyDiscountPercent: percent, updatedBy: adminEmail },
   });
+  invalidateBillingState(db);
 }
 
 export async function setTrialDays(db: BillingDb, days: number, adminEmail: string): Promise<void> {
@@ -259,4 +269,12 @@ export async function setTrialDays(db: BillingDb, days: number, adminEmail: stri
   }
   await ensurePriceBook(db);
   await db.billingSettings.update({ where: { id: SETTINGS_ID }, data: { trialDays: days, updatedBy: adminEmail } });
+  invalidateBillingState(db);
+}
+
+/** The administrators' sales switch. */
+export async function setSalesSwitch(db: BillingDb, open: boolean, adminEmail: string): Promise<void> {
+  await ensurePriceBook(db);
+  await db.billingSettings.update({ where: { id: SETTINGS_ID }, data: { salesEnabled: open, updatedBy: adminEmail } });
+  invalidateBillingState(db);
 }

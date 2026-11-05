@@ -1,22 +1,31 @@
 /**
  * GET  /api/admin/billing/grants — ADMIN: complimentary access given so far.
- * POST /api/admin/billing/grants — ADMIN: give one.
+ * POST /api/admin/billing/grants — ADMIN: give one, or one to every learner.
  *   Body: { email, tier: CORE | PLUS | ULTRA | INTELLIAPLAY, days, reason? }
+ *      or { allLearners: true, tier, days, reason? }  — every student and parent account
  */
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { db } from "@/lib/db";
-import { adminGrants, createGrant } from "@/lib/billing/admin";
+import { adminGrants, createGrant, createGrantForAllLearners } from "@/lib/billing/admin";
 import { billingErrorResponse, ok, readJson, validationError } from "@/lib/billing/http";
 import { recordAudit } from "@/lib/audit";
 
-const GrantSchema = z.object({
-  email: z.string().email().max(200),
-  tier: z.enum(["CORE", "PLUS", "ULTRA", "INTELLIAPLAY"]),
-  days: z.number().int(),
-  reason: z.string().max(300).optional().nullable(),
-});
+const GrantSchema = z.union([
+  z.object({
+    allLearners: z.literal(true),
+    tier: z.enum(["CORE", "PLUS", "ULTRA", "INTELLIAPLAY"]),
+    days: z.number().int(),
+    reason: z.string().max(300).optional().nullable(),
+  }),
+  z.object({
+    email: z.string().email().max(200),
+    tier: z.enum(["CORE", "PLUS", "ULTRA", "INTELLIAPLAY"]),
+    days: z.number().int(),
+    reason: z.string().max(300).optional().nullable(),
+  }),
+]);
 
 export async function GET() {
   const { errorResponse } = await requireAdminSession();
@@ -36,6 +45,17 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return validationError(parsed.error.issues[0]?.message ?? "Invalid grant");
 
   try {
+    if ("allLearners" in parsed.data) {
+      const count = await createGrantForAllLearners(db, session, parsed.data, new Date());
+      await recordAudit({
+        actor: { userId: session.userId, email: session.email, role: session.role },
+        action: "billing.grant.create_all",
+        entityType: "MembershipGrant",
+        summary: `Granted ${parsed.data.tier} to all ${count} learner(s) for ${parsed.data.days} day(s)`,
+        request,
+      });
+      return ok({ count }, `Access given to ${count} learner${count === 1 ? "" : "s"}`, 201);
+    }
     const grant = await createGrant(db, session, parsed.data, new Date());
     await recordAudit({
       actor: { userId: session.userId, email: session.email, role: session.role },

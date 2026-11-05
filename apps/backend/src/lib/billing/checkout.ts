@@ -30,7 +30,8 @@ import type {
   CheckoutSession,
   VerifyCheckoutRequest,
 } from "@intellia360/shared/types/api/billing";
-import { billingEnabled, DAY_MS, razorpayKeys, SELF_SYNC_AFTER_MS, SUBSCRIPTION_TOTAL_COUNT } from "./config";
+import { DAY_MS, razorpayKeys, SELF_SYNC_AFTER_MS, SUBSCRIPTION_TOTAL_COUNT } from "./config";
+import { findPlan, plansOnSale, readPlans, salesOpen } from "./state";
 import { BillingError, type BillingDeps } from "./deps";
 import { activePrices, completeCurrencies, ensurePriceBook, findPrice, type PriceRow } from "./catalog";
 import { payableLearners } from "./family";
@@ -84,8 +85,8 @@ function requireKeys() {
   return keys;
 }
 
-function requireOpen() {
-  if (!billingEnabled()) throw new BillingError("Memberships are not on sale yet.", 403);
+async function requireOpen(deps: BillingDeps) {
+  if (!(await salesOpen(deps.db))) throw new BillingError("Memberships are not on sale yet.", 403);
 }
 
 /** Learner ids must be distinct, between 1 and MAX_SEATS, and ones this payer may buy for. */
@@ -144,7 +145,7 @@ export async function ensureRazorpayPlan(
     period: price.interval === "MONTHLY" ? "monthly" : "yearly",
     interval: 1,
     item: {
-      name: `${planDisplayName(price.tier as PlanTier)} · ${seats} learner${seats === 1 ? "" : "s"}`,
+      name: `${planDisplayName(price.tier as PlanTier, await readPlans(deps.db))} · ${seats} learner${seats === 1 ? "" : "s"}`,
       amount: amountMinor,
       currency: price.currency,
       description: `Intellia360 price ${price.id} v${price.version}`,
@@ -161,11 +162,25 @@ export async function ensureRazorpayPlan(
   return plan.id;
 }
 
-function describe(tier: PlanTier, interval: BillingInterval, mode: BillingMode, seats: number, trialDays = 0) {
+function describe(
+  plans: Parameters<typeof planDisplayName>[1],
+  tier: PlanTier,
+  interval: BillingInterval,
+  mode: BillingMode,
+  seats: number,
+  trialDays = 0
+) {
   const period = interval === "MONTHLY" ? "monthly" : "annual";
   const kind = mode === "AUTO_RENEW" ? `${period}, renews automatically` : `${period}, one payment`;
   const trial = trialDays > 0 ? `${trialDays}-day free trial, then ` : "";
-  return `${planDisplayName(tier)} (${trial}${kind}) for ${seats} learner${seats === 1 ? "" : "s"}`;
+  return `${planDisplayName(tier, plans)} (${trial}${kind}) for ${seats} learner${seats === 1 ? "" : "s"}`;
+}
+
+/** New purchases and plan changes are only for plans an administrator has on sale. */
+async function requireOnSale(deps: BillingDeps, tier: string) {
+  const plans = await readPlans(deps.db);
+  if (!findPlan(plans, tier)?.onSale) throw new BillingError("That plan is not on sale.");
+  return plans;
 }
 
 async function priceFor(
@@ -188,12 +203,13 @@ async function priceFor(
 }
 
 export async function startCheckout(deps: BillingDeps, payer: Payer, req: CheckoutRequest): Promise<CheckoutSession> {
-  requireOpen();
+  await requireOpen(deps);
   const keys = requireKeys();
 
   if (!isValidPlan(req.product, req.tier) || productForTier(req.tier) !== req.product) {
     throw new BillingError("Unknown plan.");
   }
+  const plans = await requireOnSale(deps, req.tier);
   if (!BILLING_INTERVALS.includes(req.interval)) throw new BillingError("Unknown billing period.");
   if (!BILLING_MODES.includes(req.mode)) throw new BillingError("Choose auto-renew or pay once.");
 
@@ -208,7 +224,7 @@ export async function startCheckout(deps: BillingDeps, payer: Payer, req: Checko
     ids.length,
     req.mode
   );
-  if (!allowedCurrencies(country.code, completeCurrencies(rows)).includes(currency)) {
+  if (!allowedCurrencies(country.code, completeCurrencies(rows, plansOnSale(plans).map((p) => p.tier))).includes(currency)) {
     throw new BillingError(`Buyers in ${country.name} cannot pay in ${currency}.`);
   }
   if (req.mode === "AUTO_RENEW") await assertNotAlreadyCovered(deps, req.product, ids, names);
@@ -255,7 +271,7 @@ export async function startCheckout(deps: BillingDeps, payer: Payer, req: Checko
     trialEndsAt,
     status: "CREATED",
   };
-  const description = describe(req.tier, req.interval, req.mode, ids.length, trialEndsAt ? settings.trialDays : 0);
+  const description = describe(plans, req.tier, req.interval, req.mode, ids.length, trialEndsAt ? settings.trialDays : 0);
   const session = {
     keyId: keys.keyId,
     amountMinor,
@@ -358,23 +374,47 @@ export async function cancelPurchase(deps: BillingDeps, payer: Payer, id: string
   requireKeys();
   const record = await ownPurchase(deps, payer.userId, id);
   if (record.mode !== "AUTO_RENEW") throw new BillingError("A one-time pass does not renew, so there is nothing to cancel.");
+  return cancelRecord(deps, record, { endAccessNow: false });
+}
+
+/**
+ * Cancel one purchase. `endAccessNow: false` stops renewal and keeps the paid
+ * period (or trial); `true` (administrators only) also ends access now. A pass
+ * never renews, so it can only be ended now.
+ */
+export async function cancelRecord(
+  deps: BillingDeps,
+  record: SubscriptionRow,
+  { endAccessNow }: { endAccessNow: boolean }
+): Promise<SubscriptionRow> {
   if (FINAL_STATUSES.has(record.status)) throw new BillingError("This plan has already ended.");
-  if (record.cancelAtPeriodEnd) return record;
+  const now = deps.now();
+
+  if (record.mode === "PASS") {
+    if (!endAccessNow) throw new BillingError("A one-time pass does not renew, so there is nothing to cancel. End it now instead.");
+    return (await deps.db.membershipSubscription.update({
+      where: { id: record.id },
+      data: { currentPeriodEnd: now, lastSyncedAt: now },
+    })) as SubscriptionRow;
+  }
+  if (record.cancelAtPeriodEnd && !endAccessNow) return record;
 
   // Never authorised, or still in its trial: billing hasn't started, so it is
   // cancelled on Razorpay straight away. A trial keeps its access to the end.
-  const trialing = inTrial(record, deps.now());
-  const immediately = record.status === "CREATED" || trialing;
+  const trialing = inTrial(record, now);
+  const immediately = endAccessNow || record.status === "CREATED" || trialing;
   try {
     const entity = await deps.razorpay.cancelSubscription(record.gatewayId, !immediately);
     const updated = await applySubscriptionEntity(deps, record, entity);
     return (await deps.db.membershipSubscription.update({
       where: { id: updated.id },
-      data: {
-        cancelAtPeriodEnd: trialing || !immediately,
-        pendingChange: null,
-        ...(trialing && record.trialEndsAt ? { currentPeriodEnd: record.trialEndsAt } : {}),
-      },
+      data: endAccessNow
+        ? { status: "CANCELLED", currentPeriodEnd: now, cancelAtPeriodEnd: false, graceUntil: null, pendingChange: null }
+        : {
+            cancelAtPeriodEnd: trialing || !immediately,
+            pendingChange: null,
+            ...(trialing && record.trialEndsAt ? { currentPeriodEnd: record.trialEndsAt } : {}),
+          },
     })) as SubscriptionRow;
   } catch (err) {
     if (err instanceof RazorpayError) {
@@ -396,7 +436,7 @@ export async function schedulePlanChange(
   id: string,
   input: { tier: PlanTier; learnerIds: string[] }
 ): Promise<SubscriptionRow> {
-  requireOpen();
+  await requireOpen(deps);
   requireKeys();
   const record = await ownPurchase(deps, payer.userId, id);
   if (record.mode === "AUTO_RENEW" && inTrial(record, deps.now())) {
@@ -406,6 +446,7 @@ export async function schedulePlanChange(
     throw new BillingError("Only an active plan that renews automatically can be changed.");
   }
   if (!isValidPlan(record.product, input.tier)) throw new BillingError("That level is not part of this plan.");
+  if (input.tier !== record.tier) await requireOnSale(deps, input.tier);
 
   const { ids, names } = await validateLearners(deps, payer, input.learnerIds);
   const sameLearners = ids.length === record.learnerIds.length && ids.every((l) => record.learnerIds.includes(l));
@@ -509,6 +550,7 @@ export async function billingOverview(deps: BillingDeps, payer: Payer): Promise<
 
   const access = await learnerAccessMany(db, learners.map((l) => l.id), now);
   const trialUsed = await trialUsedBy(deps, "MEMBERSHIP", learners.map((l) => l.id));
+  const plans = await readPlans(db);
   const [profile, payments] = await Promise.all([
     db.billingProfile.findUnique({ where: { userId: payer.userId } }),
     db.payment.findMany({ where: { userId: payer.userId }, orderBy: { date: "desc" }, take: 20 }),
@@ -516,7 +558,7 @@ export async function billingOverview(deps: BillingDeps, payer: Payer): Promise<
   const subById = new Map(subs.map((s) => [s.id, s]));
 
   return {
-    billingEnabled: billingEnabled(),
+    billingEnabled: await salesOpen(db),
     gatewayConfigured: razorpayKeys() !== null,
     profile: profile ? { country: profile.country, currency: profile.currency } : null,
     learners: learners.map((l) => ({
@@ -534,7 +576,12 @@ export async function billingOverview(deps: BillingDeps, payer: Payer): Promise<
         amountMinor: p.amountMinor ?? p.amount * 100,
         currency: p.currency ?? "INR",
         status: p.status,
-        description: p.kind === "REFUND" ? "Refund" : sub ? describe(sub.tier as PlanTier, sub.interval as BillingInterval, sub.mode as BillingMode, sub.seats) : p.method,
+        description:
+          p.kind === "REFUND"
+            ? "Refund"
+            : sub
+              ? describe(plans, sub.tier as PlanTier, sub.interval as BillingInterval, sub.mode as BillingMode, sub.seats)
+              : p.method,
         date: p.date.toISOString(),
       };
     }),

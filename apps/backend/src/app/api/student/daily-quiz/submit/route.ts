@@ -17,6 +17,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireStudentSession } from "@/lib/student/require-student-session";
+import { requireMembership } from "@/lib/billing/guards";
 import { getDailyQuestions, todayKey } from "@/lib/streak/questions";
 import { getNewStreakBadges, PERFECT_SCORE_BADGE } from "@intellia360/shared/streak/badges";
 import { db } from "@/lib/db";
@@ -62,6 +63,8 @@ export async function POST(request: NextRequest) {
   try {
     const { session, errorResponse } = await requireStudentSession();
     if (errorResponse) return errorResponse;
+    const needsPlan = await requireMembership(session);
+    if (needsPlan) return needsPlan;
 
     const dateKey = todayKey();
 

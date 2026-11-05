@@ -16,9 +16,11 @@ on the production server.
 | Key Id | `rzp_test_…` / `rzp_live_…` | `RAZORPAY_KEY_ID` in the API env file |
 | Key Secret | 24 random characters | `RAZORPAY_KEY_SECRET` in the API env file |
 | Webhook secret | a string **you** choose (step 5) | `RAZORPAY_WEBHOOK_SECRET` in the API env file **and** the Razorpay webhook form |
-| Sales switch | `true` / `false` | `BILLING_ENABLED` in the API env file |
-
 Test mode and Live mode each have their own Key Id, Key Secret and webhook. Never mix them.
+
+Selling is switched on and off by an administrator at `/admin/pricing` → **Open sales**, not in
+the env file. `BILLING_ENABLED=false` in the env file is only an emergency stop that keeps sales
+closed.
 
 All four values go only into the **API** environment:
 
@@ -40,7 +42,8 @@ the Key Id when a checkout starts.
       Razorpay checks them before giving Live keys.
   - Terms of Service: `/terms` exists.
   - Privacy Policy: `/privacy` exists.
-  - **Refund & Cancellation policy: not on the site yet. Add it before step 7.**
+  - Refund & Cancellation policy: `/refund-policy`. It was added on `main` in October 2026; make
+    sure that release is deployed before step 7.
   - Contact details: `/support` exists.
 - [ ] Prices and tier names agreed. They can still be changed later at `/admin/pricing`.
 
@@ -153,7 +156,6 @@ production one.
 1. Put the test values in `apps/backend/.env`:
 
    ```dotenv
-   BILLING_ENABLED=true
    RAZORPAY_KEY_ID=rzp_test_xxxxxxxxxxxxxx
    RAZORPAY_KEY_SECRET=<test key secret>
    RAZORPAY_WEBHOOK_SECRET=<webhook secret from step 5>
@@ -168,15 +170,15 @@ production one.
    npm run dev              # frontend on :3000, API on :4000
    ```
 
-3. Sign in as the platform admin and open `/admin/pricing`. It should say **Sales open** and
-   **Razorpay keys configured**. The free-trial length (default 3 days) and the prices are set
-   there.
+3. Sign in as the platform admin and open `/admin/pricing`. It should say **Razorpay keys
+   configured**. Click **Open sales**. The free-trial length (default 3 days) and the prices are
+   set there, and the plans at `/admin/plans`.
 
 4. Sign in as a student or parent and work through these checks:
 
    | Check | How | Expected |
    |---|---|---|
-   | Free trial, India | `/pricing` → Start 3-day free trial → Pay with test card `4718 6091 0820 4366`, any CVV, a future expiry | ₹5 check, refunded; plan shows "Free trial — ends on …"; Core/Plus/Ultra features unlocked; trial email + notification |
+   | Free trial, India | `/pricing` → Start 3-day free trial → Pay with test card `4718 6091 0820 4366`, any CVV, a future expiry | ₹5 check, refunded; plan shows "Free trial — ends on …"; the student portal unlocks; trial email + notification |
    | Trial converts to paid | Dashboard → Subscriptions → open it → **Charge this now** → *Charge as Success* | Status *Renews on …*; payment in `/admin/payments` |
    | First charge after trial fails | another trial → **Charge this now** → *Charge as Failure* | Access ends at once (no grace period after a trial) |
    | Cancel during trial | Membership page → *Cancel free trial* | "Trial cancelled — access until …", nothing charged |
@@ -228,8 +230,10 @@ Run these over Session Manager on the EC2 server (AWS guide, section 7.6).
    RAZORPAY_KEY_ID=rzp_live_xxxxxxxxxxxxxx
    RAZORPAY_KEY_SECRET=<live key secret>
    RAZORPAY_WEBHOOK_SECRET=<live webhook secret>
-   BILLING_ENABLED=false        # keep false until step 10
    ```
+
+   If the file has a `BILLING_ENABLED=false` line from an older template, delete it: it keeps sales
+   closed and disables the admin switch.
 
 2. Make sure the release that contains billing is deployed (the *Backend* workflow on `main`).
    Then create the new collections once:
@@ -245,17 +249,12 @@ Run these over Session Manager on the EC2 server (AWS guide, section 7.6).
    `deploy/cloudfront/frontend-security-headers.json`. The new version allows Razorpay Checkout
    (`checkout.razorpay.com`, `api.razorpay.com`, `lumberjack.razorpay.com`). Without it the payment
    window won't open.
-5. As admin, check prices and the trial length at `/admin/pricing`. It should say **Razorpay keys
-   configured**.
-6. Optional, recommended: at `/admin/memberships` → *Complimentary access*, give existing learners
-   a grace period (for example 30 days of Plus). That way nobody loses features on launch day.
-7. Switch sales on:
-
-   ```bash
-   # Run on: EC2 as intellia
-   sed -i 's/^BILLING_ENABLED=.*/BILLING_ENABLED=true/' /srv/intellia360/shared/.env
-   pm2 restart intellia360-api
-   ```
+5. As admin, check the plans at `/admin/plans`, then prices and the trial length at
+   `/admin/pricing`. It should say **Razorpay keys configured**.
+6. Recommended: at `/admin/memberships` → *Complimentary access*, tick **All students and parents**
+   and give existing learners a grace period (for example 30 days of Plus). Once sales open, a
+   learner without a membership is locked out, so this keeps everyone learning on launch day.
+7. Open sales: `/admin/pricing` → **Open sales**, then confirm.
 
 ## Step 10 — First real purchase
 
@@ -292,7 +291,9 @@ If the payment screen says success but nothing is captured, the server still has
 | What you see | Cause | Fix |
 |---|---|---|
 | "Payments are not set up yet" | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` missing on the API | Add them, restart PM2 |
-| "Memberships are not on sale yet" / "Available soon" | `BILLING_ENABLED` isn't `true` | Set it, restart PM2 |
+| "Memberships are not on sale yet" / "Available soon" | Sales are closed | `/admin/pricing` → **Open sales** |
+| The admin switch is disabled ("BILLING_ENABLED=false keeps sales closed") | The emergency stop is set on the server | Remove `BILLING_ENABLED=false` from the env file, restart PM2 |
+| A learner sees "Start your membership to keep learning" | No trial, paid plan or complimentary access, and sales are open | They start a trial, or give access at `/admin/memberships` |
 | Payment window doesn't open | Frontend CSP not updated, or an ad blocker | Step 9.4 |
 | Webhook deliveries fail with `400 Invalid signature` | Webhook secret differs between Razorpay and the env file | Make them identical, restart |
 | Webhook deliveries fail with `503` | `RAZORPAY_WEBHOOK_SECRET` not set | Set it, restart |

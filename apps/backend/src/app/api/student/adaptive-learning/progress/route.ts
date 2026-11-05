@@ -11,6 +11,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireStudentSession } from "@/lib/student/require-student-session";
+import { requireMembership } from "@/lib/billing/guards";
 import { getAdaptiveProgress } from "@/lib/adaptive/service";
 import { PROGRESS_LIMITS } from "@/lib/adaptive/progress";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
@@ -23,6 +24,8 @@ const QuerySchema = z.object({
 export async function GET(request: NextRequest) {
   const { session, errorResponse } = await requireStudentSession();
   if (errorResponse) return errorResponse;
+  const needsPlan = await requireMembership(session);
+  if (needsPlan) return needsPlan;
 
   const parsed = QuerySchema.safeParse({ days: request.nextUrl.searchParams.get("days") ?? undefined });
   if (!parsed.success) {

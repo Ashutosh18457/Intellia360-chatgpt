@@ -564,11 +564,37 @@ model BillingSettings {
   familyDiscountPercent Int      @default(25)
   // Free-trial length for memberships; null means the default (3), 0 turns trials off.
   trialDays             Int?
+  // The administrators' sales switch. null: never set, follows BILLING_ENABLED.
+  // BILLING_ENABLED=false on the server forces sales off regardless.
+  salesEnabled          Boolean?
   updatedBy             String?
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 
   @@map("billing_settings")
+}
+
+// One plan as administrators configure it (/admin/plans): what it is called,
+// what the pricing page says about it, whether it is on sale and — for
+// membership levels — what it unlocks. _id is the tier: CORE | PLUS | ULTRA |
+// INTELLIAPLAY. Missing rows fall back to DEFAULT_PLANS in packages/shared.
+model PlanConfig {
+  id               String   @id @map("_id")
+  name             String
+  tagline          String
+  highlights       String[]
+  onSale           Boolean
+  featured         Boolean  @default(false)
+  sortOrder        Int      @default(0)
+  aiTutorPerDay    Int? // null: no daily limit
+  learningPath     Boolean  @default(true)
+  gemMultiplier    Int      @default(1)
+  monthlyBonusGems Int      @default(0)
+  prioritySupport  Boolean  @default(false)
+  updatedBy        String?
+  updatedAt        DateTime @updatedAt
+
+  @@map("plan_configs")
 }
 
 // The country and currency a payer chose at their last checkout.

@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
-import { guessCountryFromLocales, getCountry } from "@intellia360/shared/billing/countries";
+import { getCountry } from "@intellia360/shared/billing/countries";
 import { seatTotalMinor, type BillingInterval, type PlanTier } from "@intellia360/shared/billing/plans";
 import { currencyExponent } from "@intellia360/shared/billing/currencies";
 import type {
@@ -50,9 +50,9 @@ const post = (body?: unknown): RequestInit => ({
   body: body === undefined ? undefined : JSON.stringify(body),
 });
 
-export const fetchCatalog = (country: string, currency?: string | null) =>
+export const fetchCatalog = (country: string | null, currency?: string | null) =>
   call<BillingCatalog>(
-    `/api/billing/catalog?country=${encodeURIComponent(country)}${currency ? `&currency=${encodeURIComponent(currency)}` : ""}`,
+    `/api/billing/catalog?country=${encodeURIComponent(country ?? "")}${currency ? `&currency=${encodeURIComponent(currency)}` : ""}`,
     { cache: "default" }
   );
 export const fetchBillingOverview = () => call<BillingOverview>("/api/billing/me");
@@ -93,30 +93,6 @@ export function saveRegion(region: Region): void {
     localStorage.setItem(REGION_KEY, JSON.stringify(region));
   } catch {
     // Private mode or blocked storage: the choice just isn't remembered.
-  }
-}
-
-/** Time zones that name a country more reliably than the browser language does. */
-const ZONE_COUNTRY: Record<string, string> = {
-  "Asia/Kolkata": "IN",
-  "Asia/Calcutta": "IN",
-  "Asia/Dubai": "AE",
-  "Asia/Singapore": "SG",
-  "Europe/London": "GB",
-  "America/Toronto": "CA",
-  "America/Vancouver": "CA",
-};
-
-/** A starting guess for the country picker. The buyer can always change it. */
-export function guessCountry(): string {
-  try {
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (ZONE_COUNTRY[zone]) return ZONE_COUNTRY[zone];
-    if (zone.startsWith("Australia/")) return "AU";
-    const languages = navigator.languages?.length ? navigator.languages : [navigator.language];
-    return guessCountryFromLocales(languages) ?? "US";
-  } catch {
-    return "US";
   }
 }
 

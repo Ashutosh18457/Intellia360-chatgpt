@@ -1,17 +1,29 @@
 # Payments & memberships (Razorpay)
 
-Memberships on Intellia360: every lesson and game is
-free, and a membership adds more. The IntelliaPlay section is a separate paid
-add-on. Payments go through Razorpay. The buyer picks a country, then a
-currency allowed for it.
+Intellia360 is a paid platform. Once sales are open, a learner needs a **membership** to use the
+student portal: a free trial, a paid plan, or complimentary access from an administrator. Without
+one they see only the membership page, which asks them to start a trial. The IntelliaPlay section
+is a separate paid add-on. Payments go through Razorpay. The buyer chooses their country (nothing
+is guessed), then a currency allowed for it.
 
-| Level / product | What it adds | Set in |
+| Plan | On sale | What it unlocks (defaults) |
 |---|---|---|
-| Free | All lessons, notes, videos, lesson tests, Daily Quiz, Practice Quizzes, Achievements, Leaderboard, assignments; AI Tutor 5/day; Learning Path progress | — |
-| Core | AI Tutor 30/day; Learning Path recommendations and Smart Practice; 2x gems | `packages/shared/src/billing/plans.ts` |
-| Plus | AI Tutor 75/day; 3x gems | 〃 |
-| Ultra | AI Tutor 200/day; 3x gems; 500 bonus gems a month; priority support | 〃 |
-| IntelliaPlay | The `/student/intelliaplay` section. Bought on its own or with any level | 〃 |
+| Plus | Yes, marked "Most popular" | Every lesson, quiz and game; AI Tutor 75/day; Learning Path recommendations and Smart Practice; 3x gems |
+| Ultra | Yes | All of Plus; AI Tutor 200/day; 500 bonus gems a month; priority support |
+| Core | No (kept so it can be brought back) | AI Tutor 30/day; 2x gems |
+| IntelliaPlay | Yes, add-on | The `/student/intelliaplay` section. Bought on its own or with any membership |
+
+**Administrators control the plans** at `/admin/plans`:
+
+- which plans are on sale;
+- names, descriptions and the feature list shown on `/pricing`;
+- the "Most popular" badge and display order;
+- each membership's limits: AI Tutor questions a day (or unlimited), Learning Path, gem
+  multiplier, monthly bonus gems, priority support.
+
+Limits apply at once to everyone on the plan. Taking a plan off sale stops new purchases; people
+already on it keep it until it ends. At least one membership must stay on sale. The shared
+defaults in `packages/shared/src/billing/plans.ts` only fill an empty database.
 
 Gem multipliers apply to gems only, never XP, because the leaderboard ranks by XP.
 
@@ -69,8 +81,9 @@ In short:
 3. **Backend env** (EC2 / GitHub Actions secrets). See `apps/backend/.env.example`:
    - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`: Dashboard → Account & Settings → API Keys.
    - `RAZORPAY_WEBHOOK_SECRET`: the secret you type when adding the webhook (step 4).
-   - `BILLING_ENABLED=true`: the launch switch (see below).
    - Optional: `BILLING_GRACE_DAYS` (default 7).
+   - Leave `BILLING_ENABLED` unset. Sales are opened from the admin panel (see below);
+     `BILLING_ENABLED=false` is only an emergency stop.
 4. **Webhook**: Dashboard → Settings → Webhooks → add `https://<api-domain>/api/webhooks/razorpay`.
    Active events: `subscription.*` (authenticated, activated, charged, pending, halted, cancelled,
    completed, paused, resumed, updated), `order.paid`, `payment.captured`, `refund.processed`.
@@ -80,20 +93,37 @@ In short:
    (`deploy/cloudfront/frontend-security-headers.json`). It allows Razorpay Checkout
    (`checkout.razorpay.com`, `api.razorpay.com`, `lumberjack.razorpay.com`). No frontend env
    changes: the API hands the browser the public key id.
-6. **Check prices** at `/admin/pricing` before switching sales on.
+6. **Check plans and prices** at `/admin/plans` and `/admin/pricing` before opening sales.
 
-### The `BILLING_ENABLED` switch
+### The sales switch
 
-While it is anything but `true`:
+Sales are opened and closed from `/admin/pricing` → **Open sales** / **Close sales**.
+
+While sales are closed:
 
 - nothing is locked or limited (today's behaviour);
 - `/pricing` shows prices with "Available soon";
 - checkout refuses;
 - nobody is charged.
 
-When it becomes `true`, learners without a plan drop to Free. To soften launch day, give existing
-learners a complimentary period at `/admin/memberships` → Complimentary access (for example,
-30 days of Plus).
+When sales open, every learner without a membership is locked out of lessons, quizzes, games and
+the AI Tutor until they start a trial or buy. To soften launch day, first give existing learners
+complimentary access at `/admin/memberships` → *Complimentary access* → **All students and
+parents** (for example, 30 days of Plus).
+
+`BILLING_ENABLED=false` on the server is an emergency stop: sales stay closed and the admin switch
+is disabled. `BILLING_ENABLED=true` only means "open" until an administrator first uses the switch.
+
+### Managing customers (`/admin/memberships`)
+
+- **Cancel at period end**: stops renewal; access continues to the end of the paid period.
+- **End access now**: cancels on Razorpay and ends access immediately. It doesn't refund; refunds
+  are on `/admin/payments`.
+- **Extend…**: free extra days from the end of the customer's current access, recorded as
+  complimentary grants. Razorpay billing is untouched.
+- **Change plan…**: a different level from the next renewal, as the customer could do themselves.
+- **Complimentary access**: for one learner by email, or for every student and parent account at
+  once. Revoke individual grants from the list.
 
 ## How a purchase works
 
@@ -114,7 +144,7 @@ Access is computed from the purchases each time it's asked (`lib/billing/access.
 - **Active**: until the period end, plus 2 days while Razorpay renews.
 - **Failed renewal** (`PENDING`): the grace period.
 - **Cancelled**: to the end of the period already paid for.
-- **Halted, expired or refunded**: Free.
+- **Halted, expired or refunded**: no access (the learner sees the membership page).
 
 Rules that come from Razorpay or RBI:
 
