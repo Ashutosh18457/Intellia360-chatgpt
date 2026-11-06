@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useStudentContext } from "@/context/StudentContext";
 import { useMembership } from "@/lib/billing";
+import { gradeLabel } from "@intellia360/shared/content/grades";
 
 type NavItem = {
   label: string;
@@ -30,6 +31,7 @@ export default function Sidebar() {
   const {
     curriculum,
     currentGrade,
+    gradeReady,
     activeLessonData,
     setActiveLessonId,
     completedLessons,
@@ -541,7 +543,7 @@ export default function Sidebar() {
 
               <div>
                 <strong>
-                  {currentGrade?.toUpperCase()}
+                  {gradeReady ? gradeLabel(currentGrade, { subject: false }) : "…"}
                 </strong>
 
                 <span>

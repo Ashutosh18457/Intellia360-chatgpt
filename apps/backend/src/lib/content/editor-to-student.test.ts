@@ -59,6 +59,7 @@ import { GET as studentResources } from "@/app/api/student/lesson-resources/rout
 import { readStoreDocument, storePath, writeStoreDocument } from "@/lib/content/curriculum-store";
 import { syncLessonIntoCurriculum } from "@/lib/content/lesson-curriculum";
 import { saveLesson as storeLesson } from "@/lib/content/lesson-store";
+import { listQuizzesForGrade } from "@/lib/student/practice-quiz";
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -558,6 +559,102 @@ describe("merging lessons added twice", () => {
     expect(res.status).toBeGreaterThanOrEqual(401);
     expect(res.status).toBeLessThan(404);
     expect((await lessonsAsEditor("grade3")).some((r) => r.duplicateOf)).toBe(true);
+  });
+});
+
+describe("chapter titles", () => {
+  const chapterFor = (doc: Json, id: string) => doc.chapters.find((c: Json) => c.id === id);
+
+  it("are what students see for a new lesson, and what the editor opens it with", async () => {
+    const created = await addLesson({ id: "halves", title: "Halves", chapterId: "chap_8", chapterTitle: "Fractions" });
+    expect(created.status).toBe(201);
+    expect(created.body.data).toMatchObject({ chapterId: "chap_8", chapterTitle: "Fractions" });
+
+    expect(chapterFor(await curriculumForStudent(), "chap_8")).toMatchObject({
+      title: "Fractions",
+      topics: [expect.objectContaining({ id: "halves" })],
+    });
+    expect(await lessonAsEditor("halves")).toMatchObject({ chapterId: "chap_8", chapterTitle: "Fractions" });
+  });
+
+  it("come from the chapter when a lesson is added without one, never 'Chapter 1'", async () => {
+    const joined = await addLesson({ id: "adding-doubles", title: "Adding doubles", chapterId: "chap_2" });
+    expect(joined.body.data).toMatchObject({ chapterId: "chap_2", chapterTitle: "Addition" });
+    expect(chapterFor(await curriculumForStudent(), "chap_2").title).toBe("Addition");
+
+    // Grade 1 has seven chapters, so a new one is the eighth.
+    const opened = await addLesson({ id: "telling-time", title: "Telling time", chapterId: "chap_20" });
+    expect(opened.body.data.chapterTitle).toBe("Chapter 8");
+    expect(chapterFor(await curriculumForStudent(), "chap_20").title).toBe("Chapter 8");
+  });
+
+  it("reach students when the editor renames a chapter, for every lesson in it, and again on a second rename", async () => {
+    const lesson = await lessonAsEditor("counting-up-to-100");
+    // The file says "Numbers And Counting"; students see the curriculum's title, and so does the editor.
+    expect(lesson).toMatchObject({ chapterId: "chap_1", chapterTitle: "Numbers and Counting" });
+
+    const saved = await putLesson("counting-up-to-100", { ...lesson, chapterTitle: "Counting and Numbers" });
+    expect(saved.status).toBe(200);
+    expect(saved.body.message).toContain('"Counting and Numbers"');
+
+    const chapter = chapterFor(await curriculumForStudent(), "chap_1");
+    expect(chapter.title).toBe("Counting and Numbers");
+    expect(chapter.topics.length).toBeGreaterThan(1);
+
+    // A sibling's file still holds the old title; it opens under the new one.
+    const sibling = (await lessonsAsEditor()).find((l) => l.chapterId === "chap_1" && l.id !== "counting-up-to-100" && l.hasFile)!;
+    expect(sibling.chapterTitle).toBe("Counting and Numbers");
+    expect((await lessonAsEditor(sibling.id)).chapterTitle).toBe("Counting and Numbers");
+
+    // Its practice quiz lists it under the chapter students see, too.
+    expect(listQuizzesForGrade("grade1").find((q) => q.lessonId === sibling.id)?.chapterTitle).toBe("Counting and Numbers");
+
+    await putLesson("counting-up-to-100", { ...(await lessonAsEditor("counting-up-to-100")), chapterTitle: "Counting" });
+    expect(chapterFor(await curriculumForStudent(), "chap_1").title).toBe("Counting");
+  });
+
+  it("reach students for a lesson that was never saved before", async () => {
+    const row = (await lessonsAsEditor("grade2")).find((l) => !l.hasFile)!;
+    const lesson = await lessonAsEditor(row.id, "grade2");
+    expect(lesson).toMatchObject({ chapterId: row.chapterId, chapterTitle: row.chapterTitle });
+
+    const saved = await putLesson(row.id, { ...lesson, chapterTitle: "Numbers up to 200" }, "grade2");
+    expect(saved.status).toBe(200);
+    expect(chapterFor(await curriculumForStudent("grade2"), lesson.chapterId).title).toBe("Numbers up to 200");
+  });
+
+  it("saved before chapters could be renamed reach students with the next save in the grade", async () => {
+    // What adding lessons with only a chapter id left behind: every new chapter
+    // called "Chapter 1", and the title an editor typed later only in the files.
+    const grade = "grade7";
+    const relPath = storePath(grade, "curriculum.json");
+    const doc = structuredClone((await readStoreDocument(relPath)) as Json);
+    const topic = (id: string) => ({ id, title: id, status: "active", source: "lesson-editor" });
+    doc.chapters.push(
+      { id: "chap_2", chapterNumber: 2, title: "Chapter 1", topicsCount: 2, topics: [topic("x"), topic("y")] },
+      { id: "chap_3", chapterNumber: 3, title: "Chapter 1", topicsCount: 1, topics: [topic("z")] }
+    );
+    await writeStoreDocument({ path: relPath, gradeId: grade, kind: "curriculum", content: doc }, "curriculum");
+    const file = (id: string, chapterId: string, chapterTitle: string) =>
+      storeLesson({ gradeId: grade, lessonId: id }, { id, title: id, chapterId, chapterTitle, modules: {} }, "old-editor");
+    await file("x", "chap_2", "Integers");
+    await file("y", "chap_2", "Chapter 1");
+    await file("z", "chap_3", "Chapter 1");
+
+    // The editor shows the title it saved, not the placeholder.
+    expect((await lessonAsEditor("x", grade)).chapterTitle).toBe("Integers");
+
+    // Any save in the grade, here an untouched one, carries it over.
+    const untouched = await lessonAsEditor("z", grade);
+    const saved = await putLesson("z", untouched, grade);
+    expect(saved.status).toBe(200);
+
+    const seen = await curriculumForStudent(grade);
+    expect(seen.chapters.map((c: Json) => [c.id, c.title])).toEqual([
+      ["chap_1", "Chapter 1"],
+      ["chap_2", "Integers"],
+      ["chap_3", "Chapter 3"],
+    ]);
   });
 });
 

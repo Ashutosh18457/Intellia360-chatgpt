@@ -266,6 +266,11 @@ export default function LessonEditorPage() {
                   </label>
                 </div>
               </div>
+              <p className="ed-field-hint" style={{ marginTop: 10 }}>
+                Students see the chapter title above every lesson in the chapter, so changing it here renames the
+                chapter for all of them. To move this lesson, change the Chapter ID; an ID the grade doesn&apos;t have
+                yet starts a new chapter, so give it a new title too.
+              </p>
             </div>
           </div>
 
