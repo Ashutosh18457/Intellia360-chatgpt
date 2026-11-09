@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
 import { requireEditorSession } from "@/lib/editor/require-editor-session";
+import { listGradeLessons } from "@/lib/content/lesson-catalog";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
 const DATA_ROOT = path.join(process.cwd(), "src", "data", "grades");
@@ -35,10 +36,8 @@ export async function GET() {
     totalGrades = dirs.length;
 
     for (const g of dirs) {
-      const lDir = path.join(DATA_ROOT, g, "lessons");
-      const count = fs.existsSync(lDir)
-        ? fs.readdirSync(lDir).filter((f) => f.endsWith(".json")).length
-        : 0;
+      // A grade whose curriculum can't be read counts as empty, not as a dead dashboard.
+      const count = (await listGradeLessons(g).catch(() => [])).length;
       totalLessons += count;
       if (count === 0) gradesWithNoLessons.push(g);
     }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireStudentSession } from "@/lib/student/require-student-session";
 import { db } from "@/lib/db";
+import { awardMonthlyBonusGems } from "@/lib/billing/rewards";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
 export interface StudentProfileResponse {
@@ -95,6 +96,10 @@ export async function GET() {
         }
       }
     }
+
+    // Ultra's monthly bonus gems, credited on the first visit of each month.
+    const bonus = await awardMonthlyBonusGems(db, session, new Date());
+    if (bonus > 0) profile = { ...profile, learningGems: profile.learningGems + bonus };
 
     const data: StudentProfileResponse = {
       id: profile.id,

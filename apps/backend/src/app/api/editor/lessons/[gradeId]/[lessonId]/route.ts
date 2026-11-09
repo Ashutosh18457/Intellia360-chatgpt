@@ -12,6 +12,15 @@
  *
  * Module links follow src/lib/content/lesson-modules.ts: a link is required
  * only while its module is enabled.
+ *
+ * Every save also updates the lesson's topic in the grade's curriculum.json
+ * (src/lib/content/lesson-curriculum.ts) — the chapters and topics students
+ * navigate by — and deleting a lesson removes the topic the editor created.
+ *
+ * A lesson that has never been saved here opens from its curriculum topic and
+ * gets its file on the first save, with the topic standing in as the previous
+ * version so only what the editor changed reaches students. A title another
+ * lesson in the grade already has is refused (src/lib/content/lesson-catalog.ts).
  */
 import { NextRequest, NextResponse } from "next/server";
 import { requireEditorSession } from "@/lib/editor/require-editor-session";
@@ -19,12 +28,12 @@ import { assertGradeId, assertLessonId, UnsafePathError } from "@/lib/content/cu
 import {
   deleteLesson,
   LessonStoreError,
-  readLesson,
   saveLesson,
   type LessonContent,
   type LessonRef,
   type SavedLesson,
 } from "@/lib/content/lesson-store";
+import { describeClash, findLessonClash, readEditableLesson } from "@/lib/content/lesson-catalog";
 import {
   LESSON_MODULE_KEYS,
   LESSON_MODULE_LABELS,
@@ -33,6 +42,7 @@ import {
   type LessonModules,
 } from "@intellia360/shared/content/lesson-modules";
 import { recordAudit } from "@/lib/audit";
+import { describeCurriculumUpdate, updateCurriculumForLesson } from "@/lib/content/lesson-curriculum";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
 type Params = { params: Promise<{ gradeId: string; lessonId: string }> };
@@ -88,9 +98,15 @@ function checkModules(raw: unknown): { modules: LessonModules } | { response: Ne
 }
 
 function savedMessage(saved: SavedLesson, verb: "saved" | "updated"): string {
+  // Student screens read the database copy where files can't be written, so
+  // either way students see the change straight away.
   return saved.storedIn === "file"
     ? `Lesson ${verb}.`
-    : `Lesson ${verb} to the database. This server can't write lesson files, so students see the change after it is restored into the lesson files and redeployed.`;
+    : `Lesson ${verb} to the database (this server can't write lesson files; restore-curriculum copies it into the files).`;
+}
+
+function withCurriculumNote(message: string, note: string): string {
+  return note ? `${message} ${note}` : message;
 }
 
 export async function GET(_req: NextRequest, { params }: Params) {
@@ -98,7 +114,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
   if (errorResponse) return errorResponse;
 
   try {
-    const lesson = await readLesson(await resolveRef(params));
+    const lesson = await readEditableLesson(await resolveRef(params));
     if (!lesson) return fail("Lesson not found", 404);
     return NextResponse.json<AuthResponse<LessonContent>>(
       { success: true, message: "OK", data: lesson },
@@ -125,8 +141,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if ("response" in checked) return checked.response;
     const content = { ...body, modules: checked.modules };
 
-    // Only needed for the audit entry — an unreadable previous version must not block the save.
-    const previous = await readLesson(ref).catch(() => null);
+    // An unreadable previous version must not block the save.
+    const previous = await readEditableLesson(ref).catch(() => null);
+
+    const clash = await findLessonClash(ref, body.title, previous);
+    if (clash) return fail(describeClash(clash), 409);
 
     const saved = await saveLesson(ref, content, session.userId);
 
@@ -141,8 +160,20 @@ export async function PUT(req: NextRequest, { params }: Params) {
       request: req,
     });
 
+    const curriculum = await updateCurriculumForLesson({
+      ...ref,
+      lesson: content,
+      previous,
+      actor: { userId: session.userId, email: session.email, role: session.role },
+      request: req,
+    });
+
     return NextResponse.json<AuthResponse<SavedLesson>>(
-      { success: true, message: savedMessage(saved, "saved"), data: saved },
+      {
+        success: true,
+        message: withCurriculumNote(savedMessage(saved, "saved"), describeCurriculumUpdate(curriculum)),
+        data: saved,
+      },
       { status: 200 }
     );
   } catch (err) {
@@ -157,7 +188,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   try {
     const ref = await resolveRef(params);
 
-    const existing = await readLesson(ref);
+    const existing = await readEditableLesson(ref);
     if (!existing) return fail("Lesson not found", 404);
 
     const body = await readObjectBody(req);
@@ -169,6 +200,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       if ("response" in checked) return checked.response;
       merged.modules = checked.modules;
     }
+
+    const clash = await findLessonClash(ref, merged.title, existing);
+    if (clash) return fail(describeClash(clash), 409);
 
     const saved = await saveLesson(ref, merged, session.userId);
 
@@ -183,8 +217,20 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       request: req,
     });
 
+    const curriculum = await updateCurriculumForLesson({
+      ...ref,
+      lesson: merged,
+      previous: existing,
+      actor: { userId: session.userId, email: session.email, role: session.role },
+      request: req,
+    });
+
     return NextResponse.json<AuthResponse<LessonContent>>(
-      { success: true, message: savedMessage(saved, "updated"), data: merged },
+      {
+        success: true,
+        message: withCurriculumNote(savedMessage(saved, "updated"), describeCurriculumUpdate(curriculum)),
+        data: merged,
+      },
       { status: 200 }
     );
   } catch (err) {
@@ -212,8 +258,16 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       request: req,
     });
 
+    const curriculum = await updateCurriculumForLesson({
+      ...ref,
+      lesson: null,
+      previous: removed,
+      actor: { userId: session.userId, email: session.email, role: session.role },
+      request: req,
+    });
+
     return NextResponse.json<AuthResponse>(
-      { success: true, message: "Lesson deleted" },
+      { success: true, message: withCurriculumNote("Lesson deleted.", describeCurriculumUpdate(curriculum)) },
       { status: 200 }
     );
   } catch (err) {

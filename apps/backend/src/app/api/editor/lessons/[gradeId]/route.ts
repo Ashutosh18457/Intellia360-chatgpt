@@ -5,6 +5,15 @@
  * Storage goes through src/lib/content/lesson-store.ts, so on a read-only host
  * the list includes lessons that exist only in the database mirror and a new
  * lesson is stored there instead of failing on the file write.
+ *
+ * The list is every lesson in the grade, whether or not it has been saved in
+ * the editor yet (src/lib/content/lesson-catalog.ts). A lesson can only be
+ * added once: an id or title the grade already has is refused with the lesson
+ * to edit instead.
+ *
+ * A new lesson is also added to the grade's curriculum.json as a topic in the
+ * lesson's chapter (src/lib/content/lesson-curriculum.ts) — without that,
+ * students had no way to reach it.
  */
 import { NextRequest, NextResponse } from "next/server";
 import { requireEditorSession } from "@/lib/editor/require-editor-session";
@@ -14,13 +23,16 @@ import {
   storePath,
   UnsafePathError,
 } from "@/lib/content/curriculum-store";
+import { LessonStoreError, saveLesson } from "@/lib/content/lesson-store";
 import {
-  LessonStoreError,
-  listLessons,
-  readLesson,
-  saveLesson,
-} from "@/lib/content/lesson-store";
+  describeClash,
+  findNewLessonClash,
+  listGradeLessons,
+  type CatalogLesson,
+  type LessonClash,
+} from "@/lib/content/lesson-catalog";
 import { recordAudit } from "@/lib/audit";
+import { describeCurriculumUpdate, updateCurriculumForLesson } from "@/lib/content/lesson-curriculum";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
 function fail(message: string, status: number) {
@@ -35,16 +47,6 @@ function failure(err: unknown) {
   return fail("Unexpected server error while handling lessons.", 500);
 }
 
-export interface LessonSummary {
-  id: string;
-  title: string;
-  grade: string;
-  chapterId: string;
-  estimatedMinutes: number;
-  locked: boolean;
-  completed: boolean;
-}
-
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ gradeId: string }> }
@@ -54,17 +56,9 @@ export async function GET(
 
   try {
     const gradeId = assertGradeId((await params).gradeId);
-    const lessons: LessonSummary[] = (await listLessons(gradeId)).map(({ lessonId, content: raw }) => ({
-      id:               (raw?.id as string | undefined) ?? lessonId,
-      title:            (raw?.title as string | undefined) ?? `${lessonId}.json`,
-      grade:            (raw?.grade as string | undefined) ?? gradeId,
-      chapterId:        (raw?.chapterId as string | undefined) ?? "",
-      estimatedMinutes: (raw?.estimatedMinutes as number | undefined) ?? 0,
-      locked:           (raw?.locked as boolean | undefined) ?? false,
-      completed:        (raw?.completed as boolean | undefined) ?? false,
-    }));
+    const lessons = await listGradeLessons(gradeId);
 
-    return NextResponse.json<AuthResponse<LessonSummary[]>>(
+    return NextResponse.json<AuthResponse<CatalogLesson[]>>(
       { success: true, message: lessons.length ? "OK" : "No lessons found", data: lessons },
       { status: 200 }
     );
@@ -91,7 +85,13 @@ export async function POST(
     const lessonId = assertLessonId(rawId);
     const ref = { gradeId, lessonId };
 
-    if (await readLesson(ref)) return fail(`Lesson ${lessonId} already exists`, 409);
+    const clash = await findNewLessonClash(ref, body.title ?? lessonId);
+    if (clash) {
+      return NextResponse.json<AuthResponse<LessonClash>>(
+        { success: false, message: describeClash(clash), data: clash },
+        { status: 409 }
+      );
+    }
 
     const lesson = {
       id:           lessonId,
@@ -129,10 +129,21 @@ export async function POST(
       request,
     });
 
+    const curriculum = await updateCurriculumForLesson({
+      gradeId,
+      lessonId,
+      lesson,
+      previous: null,
+      actor: { userId: session.userId, email: session.email, role: session.role },
+      request,
+    });
+    const note = describeCurriculumUpdate(curriculum);
+    const created = saved.storedIn === "file" ? "Lesson created." : "Lesson created in the database.";
+
     return NextResponse.json<AuthResponse<typeof lesson>>(
       {
         success: true,
-        message: saved.storedIn === "file" ? "Lesson created" : "Lesson created in the database",
+        message: note ? `${created} ${note}` : created,
         data: lesson,
       },
       { status: 201 }

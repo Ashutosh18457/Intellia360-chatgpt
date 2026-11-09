@@ -15,6 +15,8 @@
  *   curriculum_revisions       all but the newest CURRICULUM_REVISIONS_KEPT (20) per file
  *   audit_logs                 older than AUDIT_RETENTION_DAYS (730d — 2 years)
  *   backup_runs                older than BACKUP_RUN_RETENTION_DAYS (365d)
+ *   quiz_sessions              never submitted, expired more than QUIZ_SESSION_RETENTION_DAYS
+ *                              ago (7d). Submitted sessions are learner records and are kept.
  *
  * Every window is an environment variable, so retention can be tightened or
  * loosened without editing code. Run it nightly, after the backup — so anything
@@ -43,6 +45,7 @@ const TOKEN_DAYS = num("TOKEN_RETENTION_DAYS", 7);
 const AUDIT_DAYS = num("AUDIT_RETENTION_DAYS", 730);
 const BACKUP_RUN_DAYS = num("BACKUP_RUN_RETENTION_DAYS", 365);
 const REVISIONS_KEPT = num("CURRICULUM_REVISIONS_KEPT", 20);
+const QUIZ_SESSION_DAYS = num("QUIZ_SESSION_RETENTION_DAYS", 7);
 
 const ago = (ms) => new Date(Date.now() - ms);
 const HOUR = 3600_000;
@@ -131,6 +134,12 @@ async function main() {
 
   total += await prune("backup_runs", "backupRun", {
     startedAt: { lt: ago(BACKUP_RUN_DAYS * DAY) },
+  });
+
+  // A served quiz nobody submitted can never be submitted once it has expired.
+  total += await prune("quiz_sessions (abandoned)", "quizSession", {
+    status: "OPEN",
+    expiresAt: { lt: ago(QUIZ_SESSION_DAYS * DAY) },
   });
 
   log(`${DRY_RUN ? "would remove" : "removed"} ${total} row(s) in total.`);

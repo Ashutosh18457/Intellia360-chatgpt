@@ -10,14 +10,20 @@
  *   4. Update StudentProfile: xpPoints, learningGems, streakDays, lastActiveDate.
  *   5. Store DailyQuizAttempt.
  *   6. Unlock streak milestone badges (3/7/14/30/60/100 days) + perfect-score badge.
- *   7. Return detailed results with per-question correctness, rewards, new badges.
+ *   7. Fold the graded answers into skill mastery — separately, after the
+ *      commit; a failure there is logged and never fails the submission.
+ *   8. Return detailed results with per-question correctness, rewards, new badges.
  */
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireStudentSession } from "@/lib/student/require-student-session";
+import { requireMembership } from "@/lib/billing/guards";
 import { getDailyQuestions, todayKey } from "@/lib/streak/questions";
 import { getNewStreakBadges, PERFECT_SCORE_BADGE } from "@intellia360/shared/streak/badges";
 import { db } from "@/lib/db";
+import { getQuestion } from "@/lib/adaptive/question-bank";
+import { recordEvidenceSafely } from "@/lib/adaptive/store";
+import { gemMultiplier } from "@/lib/billing/rewards";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
 // ── Reward table ──────────────────────────────────────────────────────────────
@@ -57,6 +63,8 @@ export async function POST(request: NextRequest) {
   try {
     const { session, errorResponse } = await requireStudentSession();
     if (errorResponse) return errorResponse;
+    const needsPlan = await requireMembership(session);
+    if (needsPlan) return needsPlan;
 
     const dateKey = todayKey();
 
@@ -187,6 +195,9 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    // Membership boosts gems only; XP (which ranks the leaderboard) never changes.
+    gemBase *= await gemMultiplier(db, session, new Date());
+
     // ── 7. Persist everything in one transaction ───────────────────────────
     const updated = await db.$transaction(async (tx) => {
       // Store attempt
@@ -225,6 +236,26 @@ export async function POST(request: NextRequest) {
       }
 
       return updatedProfile;
+    });
+
+    // ── 8. Skill mastery (after the commit, never fails the submission) ────
+    // Only the request that created today's attempt reaches this line — a
+    // duplicate fails on the unique (userId, dateKey) above — so each day's
+    // answers are counted at most once.
+    await recordEvidenceSafely(db, {
+      userId: session.userId,
+      grade,
+      responses: questions.map((q, i) => {
+        const bank = getQuestion(q.id);
+        return {
+          questionId: q.id,
+          skill: bank?.skill ?? q.topic,
+          difficulty: bank?.difficulty ?? null,
+          correct: questionResults[i].isCorrect,
+        };
+      }),
+      source: "daily",
+      now: new Date(),
     });
 
     const response: SubmitResponse = {

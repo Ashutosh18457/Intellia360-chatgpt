@@ -74,6 +74,8 @@ model User {
   dailyQuizAttempts   DailyQuizAttempt[]
   notifications       Notification[]
   auditLogs           AuditLog[]
+  skillMastery        SkillMastery[]
+  quizSessions        QuizSession[]
 
   @@index([role])
   // Admin user list: filter by role + exclude deleted, ordered by createdAt.
@@ -311,6 +313,65 @@ model DailyQuizAttempt {
   @@map("daily_quiz_attempts")
 }
 
+// ─── Adaptive Learning ────────────────────────────────────────────────────────
+// Per-student, per-grade evidence for one question-bank skill (the bank's
+// `topic` tag, e.g. "fractions"). The mastery score is recomputed from this
+// evidence on every read (src/lib/adaptive/mastery.ts), so a policy change
+// needs no data migration; `masteryScore` is only a snapshot for queries.
+//
+// Rows are written only inside the transaction that records a graded,
+// idempotent submission (quiz session or daily quiz), guarded by `version`
+// (optimistic concurrency) so concurrent submissions cannot lose an update.
+
+model SkillMastery {
+  id              String    @id @default(uuid()) @map("_id")
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  grade           String
+  skill           String
+  attempts        Int       @default(0)
+  correct         Int       @default(0)
+  recent          Json                          // last N graded responses: [{ q, c, d, at, s }]
+  difficultyLevel Float     @default(1.75)      // 1 easy … 3 hard; the next quiz is pitched here
+  masteryScore    Int?                          // snapshot at last update; null = insufficient data
+  lastPracticedAt DateTime?
+  version         Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([userId, grade, skill])
+  @@index([userId, grade])
+  @@map("skill_mastery")
+}
+
+// One served quiz. The question ids are fixed server-side when the quiz is
+// served, so grading never trusts the browser's idea of what was asked, and a
+// session can be submitted exactly once: a retried or concurrent submit gets
+// the stored `result` back instead of a second reward.
+
+model QuizSession {
+  id          String    @id @default(uuid()) @map("_id")
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  grade       String
+  quizId      String                          // "practice-<lessonId>" | "test-<lessonId>" | "adaptive" | "adaptive-<skill>"
+  mode        String                          // "practice" | "adaptive" | "test"
+  focusSkill  String?
+  targetLevel Float?
+  questionIds String[]
+  status      String    @default("OPEN")      // OPEN | SUBMITTED
+  answers     Json?
+  result      Json?                           // the graded response, replayed on retry
+  expiresAt   DateTime
+  submittedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  // Maintenance sweep of abandoned sessions.
+  @@index([status, expiresAt])
+  @@map("quiz_sessions")
+}
+
 // ─── Rate Limit Record ────────────────────────────────────────────────────────
 // Tracks recent request counts per (key, action) to enforce server-side
 // rate limits that survive across serverless function instances (no in-memory).
@@ -437,19 +498,239 @@ model ContentResource {
 
 model Payment {
   id            String        @id @default(uuid()) @map("_id")
+  // Manual invoices: INV-…. Razorpay payments: the payment id (pay_…).
+  // Refunds: the refund id (rfnd_…).
   transactionId String        @unique
   payerName     String
   schoolOrUser  String?
-  amount        Int           // in rupees
+  // Whole rupees. Every revenue KPI sums this field, so it stays INR for every
+  // row: a foreign-currency payment stores Razorpay's INR equivalent here (0
+  // until Razorpay reports one) and its own amount in amountMinor + currency.
+  amount        Int
   method        String        @default("Manual")
   status        PaymentStatus @default(PENDING)
   date          DateTime      @default(now())
   createdAt     DateTime      @default(now())
 
+  // Gateway payments only. Rows written before billing existed have none of
+  // these, which reads as a manual INR invoice.
+  currency       String? // ISO 4217
+  amountMinor    Int? // in `currency` minor units
+  kind           String? // SUBSCRIPTION_CHARGE | PASS | REFUND
+  userId         String? // the payer
+  subscriptionId String? // MembershipSubscription.id
+  refundOf       String? // REFUND rows: the refunded Payment.id
+
   // Revenue aggregate filters on status and windows on date.
   @@index([status, date])
   @@index([date])
+  @@index([userId, date])
+  @@index([subscriptionId])
   @@map("payments")
+}
+
+// ─── Billing: memberships and the IntelliaPlay add-on (Razorpay) ──────────────
+// The rules (levels, limits, family pricing) are in packages/shared/src/billing.
+// Ids that point at users are plain strings, as on AuditLog: billing history
+// must outlive any change to the accounts it mentions.
+
+// One price in the price book: ONE learner, one period, one currency.
+// Administrators edit prices; an edit never changes a row in place. The old row
+// is retired and a new version is written, so every purchase keeps pointing at
+// the price it was sold at. Razorpay plans cannot be edited either: one is
+// created per seat count the first time it is needed, and remembered here.
+model PlanPrice {
+  id            String    @id @default(uuid()) @map("_id")
+  product       String // MEMBERSHIP | INTELLIAPLAY
+  tier          String // CORE | PLUS | ULTRA | INTELLIAPLAY
+  interval      String // MONTHLY | ANNUAL
+  currency      String // ISO 4217
+  amountMinor   Int
+  version       Int       @default(1)
+  active        Boolean   @default(true)
+  razorpayPlans Json? // { "<seats>": "plan_…" }
+  createdBy     String?
+  createdAt     DateTime  @default(now())
+  retiredAt     DateTime?
+
+  @@index([active, currency])
+  @@index([product, tier, interval, currency, active])
+  @@map("plan_prices")
+}
+
+// Singleton (id "global"), created by whoever seeds the price book first.
+model BillingSettings {
+  id                    String   @id @default("global") @map("_id")
+  familyDiscountPercent Int      @default(25)
+  // Free-trial length for memberships; null means the default (3), 0 turns trials off.
+  trialDays             Int?
+  // The administrators' sales switch. null: never set, follows BILLING_ENABLED.
+  // BILLING_ENABLED=false on the server forces sales off regardless.
+  salesEnabled          Boolean?
+  updatedBy             String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@map("billing_settings")
+}
+
+// One plan as administrators configure it (/admin/plans): what it is called,
+// what the pricing page says about it, whether it is on sale and — for
+// membership levels — what it unlocks. _id is the tier: CORE | PLUS | ULTRA |
+// INTELLIAPLAY. Missing rows fall back to DEFAULT_PLANS in packages/shared.
+model PlanConfig {
+  id               String   @id @map("_id")
+  name             String
+  tagline          String
+  highlights       String[]
+  onSale           Boolean
+  featured         Boolean  @default(false)
+  sortOrder        Int      @default(0)
+  aiTutorPerDay    Int? // null: no daily limit
+  learningPath     Boolean  @default(true)
+  gemMultiplier    Int      @default(1)
+  monthlyBonusGems Int      @default(0)
+  prioritySupport  Boolean  @default(false)
+  updatedBy        String?
+  updatedAt        DateTime @updatedAt
+
+  @@map("plan_configs")
+}
+
+// The country and currency a payer chose at their last checkout.
+model BillingProfile {
+  id        String   @id @default(uuid()) @map("_id")
+  userId    String   @unique
+  country   String
+  currency  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("billing_profiles")
+}
+
+// A child linked to the parent who pays for them. A learner has at most one
+// payer; linking needs a code generated from the child's own account.
+model FamilyLink {
+  id            String   @id @default(uuid()) @map("_id")
+  parentUserId  String
+  learnerUserId String   @unique
+  createdAt     DateTime @default(now())
+
+  @@index([parentUserId])
+  @@map("family_links")
+}
+
+// Short-lived code a learner shares with a parent. Stored as SHA-256 only.
+model FamilyLinkCode {
+  id            String    @id @default(uuid()) @map("_id")
+  codeHash      String    @unique
+  learnerUserId String
+  expiresAt     DateTime
+  usedAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([learnerUserId])
+  @@index([expiresAt])
+  @@map("family_link_codes")
+}
+
+// One purchase: a Razorpay subscription (AUTO_RENEW) or a one-time order
+// (PASS), covering `learnerIds`. Access is read from these rows directly
+// (src/lib/billing/access.ts), so there is no second copy to drift.
+//
+// status mirrors Razorpay's subscription status (CREATED, AUTHENTICATED,
+// ACTIVE, PENDING, HALTED, PAUSED, CANCELLED, COMPLETED, EXPIRED); a pass is
+// CREATED until paid, then ACTIVE, and REFUNDED if refunded.
+model MembershipSubscription {
+  id                 String    @id @default(uuid()) @map("_id")
+  payerUserId        String
+  product            String // MEMBERSHIP | INTELLIAPLAY
+  tier               String // CORE | PLUS | ULTRA | INTELLIAPLAY
+  interval           String // MONTHLY | ANNUAL
+  mode               String // AUTO_RENEW | PASS
+  currency           String
+  seats              Int
+  learnerIds         String[]
+  priceId            String
+  amountMinor        Int // charged per period, all seats
+  country            String? // ISO 3166 country the buyer chose at checkout
+  gatewayId          String    @unique // sub_… or order_…
+  razorpayPlanId     String?
+  status             String    @default("CREATED")
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  cancelAtPeriodEnd  Boolean   @default(false)
+  graceUntil         DateTime?
+  // Free trial: billing starts at trialEndsAt (Razorpay start_at). During the
+  // trial the subscription is AUTHENTICATED and grants access.
+  trialEndsAt        DateTime?
+  // First time this purchase granted anything (trial start, first charge, pass
+  // activation). A learner with any started purchase of a product has used
+  // their free trial for it.
+  startedAt          DateTime?
+  // A plan change waiting for the next renewal:
+  // { tier, priceId, razorpayPlanId, seats, learnerIds, amountMinor }
+  pendingChange      Json?
+  lastSyncedAt       DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([payerUserId, createdAt])
+  // "What covers this learner?" — a multikey index on the array.
+  @@index([learnerIds])
+  // Nightly reconciliation of every purchase that can still change.
+  @@index([status, currentPeriodEnd])
+  @@map("membership_subscriptions")
+}
+
+// Complimentary access an administrator gives (launch grace, support cases).
+model MembershipGrant {
+  id         String    @id @default(uuid()) @map("_id")
+  userId     String
+  product    String // MEMBERSHIP | INTELLIAPLAY
+  tier       String // CORE | PLUS | ULTRA | INTELLIAPLAY
+  validUntil DateTime
+  reason     String?
+  grantedBy  String // admin email
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, validUntil])
+  @@index([createdAt])
+  @@map("membership_grants")
+}
+
+// Every Razorpay webhook delivery, keyed by x-razorpay-event-id. Razorpay
+// delivers at least once; a repeated id is acknowledged and not re-applied.
+model WebhookEvent {
+  id          String    @id @default(uuid()) @map("_id")
+  eventId     String    @unique
+  event       String
+  entityId    String?
+  status      String    @default("RECEIVED") // RECEIVED | PROCESSED | IGNORED | FAILED
+  error       String?
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+
+  @@index([receivedAt])
+  @@index([status, receivedAt])
+  @@map("webhook_events")
+}
+
+// Per-learner allowances: AI Tutor questions ("ai-tutor", "YYYY-MM-DD") and
+// Ultra's monthly bonus gems ("bonus-gems", "YYYY-MM").
+model UsageCounter {
+  id        String   @id @default(uuid()) @map("_id")
+  userId    String
+  feature   String
+  periodKey String
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, feature, periodKey])
+  @@index([updatedAt])
+  @@map("usage_counters")
 }
 
 // ─── Admin: Platform Settings (singleton) ─────────────────────────────────────
