@@ -151,6 +151,9 @@ function dropLegacyCache() {
 
 const todayKey = () => new Date().toISOString().split("T")[0];
 
+/** Least time between profile re-checks when the student returns to the tab (as AuthContext's session check). */
+const PROFILE_RECHECK_MS = 5_000;
+
 /** Daily streak from a cached copy, for when the server's count is unavailable. */
 function checkDailyStreak(storedStreak?: number, storedDate?: string): number {
   if (!storedDate || storedDate === todayKey()) return storedStreak || 1;
@@ -255,6 +258,34 @@ export const StudentProvider = ({ children }: { children: ReactNode }) => {
       cancelled = true;
     };
   }, [applyProfile]);
+
+  // An administrator can change the student's grade while this tab is open.
+  // Look again when the student comes back to it, so the new grade reaches
+  // every screen without a reload.
+  useEffect(() => {
+    if (!owner || profileFailed) return;
+    let lastCheck = Date.now();
+
+    const recheck = async () => {
+      if (document.visibilityState !== "visible" || Date.now() - lastCheck < PROFILE_RECHECK_MS) return;
+      lastCheck = Date.now();
+      try {
+        const res = await apiFetch("/api/student/me", { cache: "no-store" });
+        const json = res.ok ? await res.json() : null;
+        // Another account signed in elsewhere is the session guard's business.
+        if (json?.success && json.data?.userId === owner) applyProfile(json.data);
+      } catch {
+        // Offline for now: the next return to the tab tries again.
+      }
+    };
+
+    document.addEventListener("visibilitychange", recheck);
+    window.addEventListener("focus", recheck);
+    return () => {
+      document.removeEventListener("visibilitychange", recheck);
+      window.removeEventListener("focus", recheck);
+    };
+  }, [owner, profileFailed, applyProfile]);
 
   // Load the grade's curriculum. The API serves what the editor saved
   // (/api/student/curriculum). The copy bundled at build time comes from the

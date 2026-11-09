@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { notDeleted } from "@/lib/db-filters";
+import { browserCache } from "@/lib/cache-control";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
 
-/** Seconds a CDN/browser may reuse a leaderboard response. */
+/**
+ * Seconds a browser may reuse a leaderboard response. Not a CDN: CloudFront
+ * ignores ?grade=, so it served one grade's leaderboard to every grade.
+ */
 const CACHE_SECONDS = 60;
 
 /** Seconds a stale response may still be served while it revalidates. */
@@ -90,7 +94,7 @@ export async function GET(request: NextRequest) {
       {
         status: 200,
         headers: {
-          "Cache-Control": `public, max-age=${CACHE_SECONDS}, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=${STALE_SECONDS}`,
+          "Cache-Control": browserCache(CACHE_SECONDS, STALE_SECONDS),
         },
       }
     );
