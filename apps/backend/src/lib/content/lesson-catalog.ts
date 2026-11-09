@@ -48,6 +48,7 @@ import { recordAudit } from "@/lib/audit";
 import { isEmbeddableUrl, isValidModuleUrl } from "@intellia360/shared/content/lesson-modules";
 import { LESSON_VIDEOS_REGISTRY, isPlaceholderVideoId, parseYouTubeId } from "@/lib/student/lesson-videos";
 import { EDUNOTES_REGISTRY } from "@/lib/student/edunotes";
+import type { AdminCurriculumLesson, AdminLessonModule, LessonModuleKey } from "@intellia360/shared/types/api/admin-curriculum";
 
 type Json = Record<string, unknown>;
 type LessonFile = { lessonId: string; content: LessonContent | null };
@@ -216,6 +217,45 @@ export function catalogLessons(curriculum: unknown, files: LessonFile[], gradeId
 export async function listGradeLessons(gradeId: string): Promise<CatalogLesson[]> {
   const [curriculum, files] = await readGrade(gradeId);
   return catalogLessons(curriculum, files, gradeId);
+}
+
+/**
+ * A grade's lessons with the modules students get, for the admin Courses and
+ * Content Library pages. Repeats the Lesson editor would merge are left out.
+ */
+export async function gradeLessonContent(gradeId: string): Promise<AdminCurriculumLesson[]> {
+  const [curriculum, files] = await readGrade(gradeId);
+  return contentLessons(curriculum, files, gradeId);
+}
+
+export function contentLessons(curriculum: unknown, files: LessonFile[], gradeId: string): AdminCurriculumLesson[] {
+  const entries = joinLessons(curriculum, files);
+  const repeats = new Set(findDuplicates(entries).groups.flatMap((group) => group.extras));
+
+  return entries
+    .filter((entry) => !repeats.has(entry))
+    .map((entry) => {
+      const content = entry.file?.content;
+      const topic = entry.spot?.topic;
+      return {
+        id: entry.id,
+        title: entry.title,
+        chapterId: text(entry.spot?.chapter?.id) || text(content?.chapterId),
+        chapterTitle: text(entry.spot?.chapter?.title) || text(content?.chapterTitle),
+        locked: typeof content?.locked === "boolean" ? content.locked : topic?.status === "locked",
+        modules: lessonModules(content, topic, gradeId),
+      };
+    });
+}
+
+/** The modules switched on with somewhere to open: the lesson file's, or its topic's before the first save. */
+function lessonModules(content: LessonContent | null | undefined, topic: Json | undefined, gradeId: string): AdminLessonModule[] {
+  const modules: Json = isObject(content?.modules) ? content.modules : topic ? modulesFromTopic(topic, gradeId) : {};
+  return (Object.keys(MODULE_CARDS) as LessonModuleKey[]).flatMap((key) => {
+    const mod = modules[key];
+    const url = isObject(mod) && mod.enabled === true ? text(mod.url) : "";
+    return url ? [{ key, url }] : [];
+  });
 }
 
 /** Where a student's lesson screen would find this link: an https page it may frame. */
