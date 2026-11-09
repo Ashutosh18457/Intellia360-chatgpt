@@ -3,9 +3,10 @@
 import React, { useEffect, useMemo, useState } from "react";
 import AdminLayout from "@/components/admin/AdminLayout";
 import ReusableTable, { ColumnDef } from "@/components/admin/ReusableTable";
-import { fetchStudents, updateUserName, deleteUser, StudentRow } from "@/data/admin/tables";
+import { fetchStudents, updateStudent, deleteUser, StudentRow } from "@/data/admin/tables";
 import { Users, Award, Zap } from "@/components/admin/icons";
 import { apiFetch } from "@/lib/api";
+import { gradeLabel, STUDENT_GRADE_OPTIONS } from "@intellia360/shared/content/grades";
 
 /** Random per-account temp password — never reused across students. */
 function generateTempPassword(): string {
@@ -22,8 +23,6 @@ function AddStudentModal({ onClose, onCreated }: { onClose: () => void; onCreate
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const [tempPassword] = useState(generateTempPassword);
-
-  const GRADES = ["grade1","grade2","grade3","grade4","grade5","grade6","grade7","grade8","grade9","grade10"];
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -77,7 +76,7 @@ function AddStudentModal({ onClose, onCreated }: { onClose: () => void; onCreate
                 <label style={{ fontSize:12, fontWeight:600, color:"#475569" }}>Grade</label>
                 <select value={form.grade} onChange={e => setForm(p => ({ ...p, grade: e.target.value }))}
                   style={{ padding:"9px 12px", borderRadius:8, border:"1.5px solid #e2e8f0", fontSize:13, outline:"none", background:"#fff" }}>
-                  {GRADES.map(g => <option key={g} value={g}>{g.replace("grade","Grade ")}</option>)}
+                  {STUDENT_GRADE_OPTIONS.map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
                 </select>
               </div>
               <div style={{ display:"flex", gap:10, justifyContent:"flex-end", marginTop:8 }}>
@@ -104,14 +103,20 @@ function AddStudentModal({ onClose, onCreated }: { onClose: () => void; onCreate
 /* ─── Edit Student Modal ────────────────────────────────────────────────────── */
 function EditStudentModal({ student, onClose, onSaved }: { student: StudentRow; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(student.name);
+  // The same grade the student sees in their header and changes on Profile.
+  const [grade, setGrade] = useState(student.gradeId ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const gradeChanged = grade !== "" && grade !== student.gradeId;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) { setError("Name is required."); return; }
     setSaving(true); setError("");
-    const result = await updateUserName(student.id, name.trim());
+    const result = await updateStudent(student.id, {
+      name: name.trim(),
+      ...(gradeChanged ? { grade } : {}),
+    });
     setSaving(false);
     if (result.success) { onSaved(); onClose(); }
     else { setError(result.message); }
@@ -130,6 +135,19 @@ function EditStudentModal({ student, onClose, onSaved }: { student: StudentRow; 
             <label style={{ fontSize:12, fontWeight:600, color:"#475569" }}>Full Name *</label>
             <input value={name} onChange={e => setName(e.target.value)}
               style={{ padding:"9px 12px", borderRadius:8, border:"1.5px solid #e2e8f0", fontSize:13, outline:"none" }} />
+          </div>
+          <div style={{ display:"flex", flexDirection:"column", gap:4 }}>
+            <label htmlFor="edit-student-grade" style={{ fontSize:12, fontWeight:600, color:"#475569" }}>Grade</label>
+            <select id="edit-student-grade" value={grade} onChange={e => setGrade(e.target.value)}
+              style={{ padding:"9px 12px", borderRadius:8, border:"1.5px solid #e2e8f0", fontSize:13, outline:"none", background:"#fff" }}>
+              {!student.gradeId && <option value="" disabled>Choose a grade</option>}
+              {STUDENT_GRADE_OPTIONS.map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
+            </select>
+            <span style={{ fontSize:11.5, color:"#64748b" }}>
+              {gradeChanged
+                ? `${student.name}'s lessons, courses and progress switch to ${gradeLabel(grade)} the next time they open the app.`
+                : "The grade the student studies in. They can also change it on their Profile page."}
+            </span>
           </div>
           <div style={{ display:"flex", gap:10, justifyContent:"flex-end", marginTop:8 }}>
             <button type="button" onClick={onClose} style={{ padding:"9px 18px", border:"1.5px solid #e2e8f0", borderRadius:10, background:"#fff", fontSize:13, fontWeight:600, cursor:"pointer", color:"#475569" }}>Cancel</button>

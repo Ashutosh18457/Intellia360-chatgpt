@@ -17,6 +17,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { RegisterSchema } from "@/lib/auth/validation";
 import { DEFAULT_ROLE } from "@intellia360/shared/auth/roles";
+import { DEFAULT_STUDENT_GRADE } from "@intellia360/shared/content/grades";
 import { hashPassword } from "@/lib/auth/hash";
 import { sendVerificationEmail } from "@/lib/auth/email";
 import { generateRawToken, hashToken, VERIFY_TOKEN_TTL_MS } from "@/lib/auth/token";
@@ -116,7 +117,8 @@ export async function POST(request: NextRequest) {
       await tx.studentProfile.create({
         data: {
           userId: newUser.id,
-          grade: grade || "grade1",
+          // The grade picked on the sign-up form; validated by RegisterSchema.
+          grade: grade ?? DEFAULT_STUDENT_GRADE,
           school,
           xpPoints: 0,
           learningGems: 0,

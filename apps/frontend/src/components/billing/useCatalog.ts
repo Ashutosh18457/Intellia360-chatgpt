@@ -42,8 +42,26 @@ export function useCatalog() {
     void fetchCatalog(region?.country ?? null, region?.currency ?? null).then((res) => apply(id, res));
   }, [apply]);
 
+  // Set once the buyer picks a country here: nothing else may replace it.
+  const chosen = useRef(false);
+
   const setCountry = useCallback(
     (country: string) => {
+      chosen.current = true;
+      setLoading(true);
+      load({ country, currency: null });
+    },
+    [load]
+  );
+
+  /**
+   * The country saved on the account, for a browser that remembers none. It
+   * arrives after the page opens, so it used to replace a country the buyer
+   * had already picked; now it only fills in when they haven't.
+   */
+  const suggestCountry = useCallback(
+    (country: string) => {
+      if (chosen.current || loadRegion()) return;
       setLoading(true);
       load({ country, currency: null });
     },
@@ -58,5 +76,5 @@ export function useCatalog() {
     [catalog, load]
   );
 
-  return { catalog, error, loading, setCountry, setCurrency };
+  return { catalog, error, loading, setCountry, suggestCountry, setCurrency };
 }

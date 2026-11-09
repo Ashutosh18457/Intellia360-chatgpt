@@ -9,8 +9,25 @@ import { apiFetch } from "@/lib/api";
 interface GradeMeta { id: string; label: string; lessonCount: number; }
 interface LessonSummary {
   id: string; title: string; grade: string;
-  chapterId: string; estimatedMinutes: number; locked: boolean;
+  chapterId: string; chapterTitle: string; estimatedMinutes: number; locked: boolean;
   hasFile: boolean; duplicateOf: string | null; sharesTitle: boolean;
+}
+interface ChapterOption { id: string; chapterNumber: number; title: string; }
+
+/** The chapter picker's value for "put this lesson in a chapter of its own". */
+const NEW_CHAPTER = "__new__";
+
+const EMPTY_FORM = {
+  id: "", title: "", chapterId: "chap_1", chapterTitle: "", estimatedMinutes: "20",
+  architectureUrl: "", practiceUrl: "", videoUrl: "", locked: false,
+};
+
+/** An id no chapter in the grade has yet: chap_<next number>. */
+function nextChapterId(chapters: ChapterOption[]): string {
+  const taken = new Set(chapters.map((c) => c.id));
+  let n = chapters.reduce((max, c) => Math.max(max, c.chapterNumber, Number(/^chap_(\d+)$/.exec(c.id)?.[1] ?? 0)), 0) + 1;
+  while (taken.has(`chap_${n}`)) n++;
+  return `chap_${n}`;
 }
 
 function LessonsContent() {
@@ -20,13 +37,19 @@ function LessonsContent() {
   const [grades, setGrades]     = useState<GradeMeta[]>([]);
   const [selected, setSelected] = useState(initialGrade);
   const [lessons, setLessons]   = useState<LessonSummary[]>([]);
+  const [chapters, setChapters] = useState<ChapterOption[]>([]);
   const [loading, setLoading]   = useState(false);
 
   // New lesson form state
-  const [form, setForm] = useState({
-    id: "", title: "", chapterId: "chap_1", estimatedMinutes: "20",
-    architectureUrl: "", practiceUrl: "", videoUrl: "", locked: false,
-  });
+  const [form, setForm] = useState(EMPTY_FORM);
+  // What the chapter picker shows is what gets saved. Untouched, it is the
+  // grade's first chapter; a chapter id the grade doesn't have means a new
+  // chapter, which needs a title.
+  const chapterChoice = chapters.some((c) => c.id === form.chapterId)
+    ? form.chapterId
+    : form.chapterId === EMPTY_FORM.chapterId && chapters.length > 0
+      ? chapters[0].id
+      : NEW_CHAPTER;
   const [saving, setSaving]   = useState(false);
   const [formErr, setFormErr] = useState("");
   const [formOk, setFormOk]   = useState("");
@@ -57,7 +80,23 @@ function LessonsContent() {
       .finally(() => setLoading(false));
   }, []);
 
-  useEffect(() => { loadLessons(selected); }, [selected, loadLessons]);
+  // The grade's chapters, as students see them, for the new-lesson form.
+  const loadChapters = useCallback((gradeId: string) => {
+    if (!gradeId) return;
+    apiFetch(`/api/editor/curriculum/${gradeId}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => {
+        const list: unknown[] = Array.isArray(j?.data?.chapters) ? j.data.chapters : [];
+        setChapters(
+          list
+            .filter((c): c is Record<string, unknown> => !!c && typeof c === "object" && typeof (c as { id?: unknown }).id === "string")
+            .map((c) => ({ id: c.id as string, chapterNumber: Number(c.chapterNumber) || 0, title: String(c.title ?? "") }))
+        );
+      })
+      .catch(() => setChapters([]));
+  }, []);
+
+  useEffect(() => { loadLessons(selected); loadChapters(selected); }, [selected, loadLessons, loadChapters]);
 
   const duplicates = lessons.filter((l) => l.duplicateOf);
 
@@ -84,20 +123,31 @@ function LessonsContent() {
 
   async function createLesson(e: React.FormEvent) {
     e.preventDefault();
-    setFormErr(""); setFormOk(""); setClashId(""); setSaving(true);
+    setFormErr(""); setFormOk(""); setClashId("");
+    const isNewChapter = chapterChoice === NEW_CHAPTER;
+    const chapterTitle = form.chapterTitle.trim();
+    if (isNewChapter && !chapterTitle) {
+      setFormErr("Give the new chapter a title — it is what students see above its lessons.");
+      return;
+    }
+    setSaving(true);
     const r = await apiFetch(`/api/editor/lessons/${selected}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...form,
+        // An existing chapter keeps its own title; a new one gets the title typed here.
+        chapterId: isNewChapter ? nextChapterId(chapters) : chapterChoice,
+        chapterTitle: isNewChapter ? chapterTitle : "",
         estimatedMinutes: parseInt(form.estimatedMinutes, 10) || 20,
       }),
     }).then((r) => r.json());
     setSaving(false);
     if (r.success) {
-      setFormOk(`Lesson "${form.id}" created!`);
-      setForm({ id: "", title: "", chapterId: "chap_1", estimatedMinutes: "20", architectureUrl: "", practiceUrl: "", videoUrl: "", locked: false });
+      setFormOk(`Lesson "${form.id}" created in "${r.data?.chapterTitle || chapterTitle || "its chapter"}".`);
+      setForm({ ...EMPTY_FORM, chapterId: r.data?.chapterId ?? chapterChoice });
       loadLessons(selected);
+      loadChapters(selected);
       refreshGrades();
     } else {
       setFormErr(r.message);
@@ -135,7 +185,12 @@ function LessonsContent() {
           <button
             key={g.id}
             className={`ed-grade-tab${selected === g.id ? " active" : ""}`}
-            onClick={() => { setSelected(g.id); setMergeMsg(null); }}
+            onClick={() => {
+              setSelected(g.id);
+              setMergeMsg(null);
+              // Chapters belong to a grade: start from the new grade's first one.
+              setForm((f) => ({ ...f, chapterId: EMPTY_FORM.chapterId, chapterTitle: "" }));
+            }}
           >
             {g.label} <span className="ed-grade-tab-count">{g.lessonCount}</span>
           </button>
@@ -151,7 +206,23 @@ function LessonsContent() {
           <form className="ed-form-grid" onSubmit={createLesson}>
             {field("id",    "Lesson ID",    "place-value-tens-and-ones")}
             {field("title", "Title",        "Place Value: Tens and Ones")}
-            {field("chapterId", "Chapter ID", "chap_1")}
+            <div className="ed-field">
+              <label className="ed-label" htmlFor="new-lesson-chapter">Chapter</label>
+              <select
+                id="new-lesson-chapter"
+                className="ed-input"
+                value={chapterChoice}
+                onChange={(e) => setForm((f) => ({ ...f, chapterId: e.target.value }))}
+              >
+                {chapters.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.chapterNumber ? `${c.chapterNumber}. ` : ""}{c.title || c.id}
+                  </option>
+                ))}
+                <option value={NEW_CHAPTER}>➕ New chapter…</option>
+              </select>
+            </div>
+            {chapterChoice === NEW_CHAPTER && field("chapterTitle", "New Chapter Title", "Fractions")}
             {field("estimatedMinutes", "Est. Minutes", "20", "number")}
             {field("architectureUrl", "Architecture URL", "https://...")}
             {field("practiceUrl",    "Practice URL",     "https://...")}
@@ -226,7 +297,10 @@ function LessonsContent() {
                         </span>
                       )}
                     </td>
-                    <td><span className="ed-tag">{l.chapterId}</span></td>
+                    <td>
+                      {/* The title students see the lesson under. */}
+                      {l.chapterTitle || "—"} <span className="ed-tag">{l.chapterId}</span>
+                    </td>
                     <td>{l.estimatedMinutes} min</td>
                     <td>
                       <span className={`ed-tag${l.locked ? " locked" : " active"}`}>

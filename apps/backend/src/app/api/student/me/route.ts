@@ -3,6 +3,8 @@ import { z } from "zod";
 import { requireStudentSession } from "@/lib/student/require-student-session";
 import { db } from "@/lib/db";
 import { awardMonthlyBonusGems } from "@/lib/billing/rewards";
+import { StudentGradeSchema } from "@/lib/student/grade";
+import { DEFAULT_STUDENT_GRADE } from "@intellia360/shared/content/grades";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
 export interface StudentProfileResponse {
@@ -44,7 +46,7 @@ export async function GET() {
       profile = await db.studentProfile.create({
         data: {
           userId: user.id,
-          grade: "grade1",
+          grade: DEFAULT_STUDENT_GRADE,
           xpPoints: 0,
           learningGems: 0,
           streakDays: 1,
@@ -117,7 +119,8 @@ export async function GET() {
 
     return NextResponse.json<AuthResponse<StudentProfileResponse>>(
       { success: true, message: "OK", data },
-      { status: 200 }
+      // The grade here decides every student screen; never serve an old copy.
+      { status: 200, headers: { "Cache-Control": "no-store" } }
     );
   } catch (error) {
     console.error("[student/me GET]", error);
@@ -130,7 +133,8 @@ export async function GET() {
 
 const UpdateProfileSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters").max(60).optional(),
-  grade: z.string().min(1, "Grade is required").optional(),
+  // The Profile page is the one place a student changes their grade.
+  grade: StudentGradeSchema.optional(),
   avatar: z.string().nullable().optional(),
 });
 
@@ -186,7 +190,7 @@ export async function PATCH(request: NextRequest) {
         where: { userId: session.userId },
         create: {
           userId: session.userId,
-          grade: grade || "grade1",
+          grade: grade ?? DEFAULT_STUDENT_GRADE,
           avatar: avatar || null,
           xpPoints: 0,
           learningGems: 0,
@@ -213,7 +217,7 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json<AuthResponse<StudentProfileResponse>>(
       { success: true, message: "Profile updated successfully", data },
-      { status: 200 }
+      { status: 200, headers: { "Cache-Control": "no-store" } }
     );
   } catch (error) {
     console.error("[student/me PATCH]", error);

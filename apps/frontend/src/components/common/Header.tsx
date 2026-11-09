@@ -4,7 +4,7 @@ import React from "react";
 import { useStudentContext } from "@/context/StudentContext";
 import { useAuth } from "@/context/AuthContext";
 import Logo from "./Logo";
-import GradeSelector from "./GradeSelector";
+import GradeDisplay from "./GradeDisplay";
 import LevelProgress from "./LevelProgress";
 import StreakBadge from "./StreakBadge";
 import GemsBadge from "./GemsBadge";
@@ -18,7 +18,7 @@ export default function Header() {
     learningGems,
     streakDays,
     currentGrade,
-    setCurrentGrade,
+    gradeReady,
     studentName,
   } = useStudentContext();
 
@@ -53,10 +53,8 @@ export default function Header() {
 
         <div className="header-user-summary">
           <div className="header-grade-level">
-            <GradeSelector
-              currentGrade={currentGrade}
-              onChangeGrade={setCurrentGrade}
-            />
+            {/* The grade changes only on the Profile page. */}
+            <GradeDisplay grade={currentGrade} ready={gradeReady} />
 
             <LevelProgress
               levelTitle={profile.levelTitle}

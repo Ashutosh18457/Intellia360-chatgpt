@@ -20,6 +20,7 @@ import { requireEditorSession } from "@/lib/editor/require-editor-session";
 import {
   assertGradeId,
   assertLessonId,
+  readStoreDocument,
   storePath,
   UnsafePathError,
 } from "@/lib/content/curriculum-store";
@@ -32,7 +33,12 @@ import {
   type LessonClash,
 } from "@/lib/content/lesson-catalog";
 import { recordAudit } from "@/lib/audit";
-import { describeCurriculumUpdate, updateCurriculumForLesson } from "@/lib/content/lesson-curriculum";
+import {
+  describeCurriculumUpdate,
+  placeNewLesson,
+  text,
+  updateCurriculumForLesson,
+} from "@/lib/content/lesson-curriculum";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
 function fail(message: string, status: number) {
@@ -97,8 +103,10 @@ export async function POST(
       id:           lessonId,
       title:        body.title ?? lessonId,
       description:  body.description ?? "",
-      chapterId:    body.chapterId ?? "chap_1",
-      chapterTitle: body.chapterTitle ?? "Chapter 1",
+      chapterId:    text(body.chapterId) || "chap_1",
+      // Blank keeps the chapter's own title. This used to default to
+      // "Chapter 1", which named every new chapter "Chapter 1".
+      chapterTitle: text(body.chapterTitle),
       grade:        gradeId,
       estimatedMinutes: body.estimatedMinutes ?? 20,
       completed:    false,
@@ -116,6 +124,17 @@ export async function POST(
       previousLesson: null,
       nextLesson:     null,
     };
+
+    // Record the chapter the lesson lands in, exactly as students will see it.
+    const placed = placeNewLesson(
+      await readStoreDocument(storePath(gradeId, "curriculum.json")).catch(() => null),
+      lessonId,
+      lesson
+    );
+    if (placed) {
+      lesson.chapterId = placed.id;
+      lesson.chapterTitle = placed.title;
+    }
 
     const saved = await saveLesson(ref, lesson, session.userId);
 
