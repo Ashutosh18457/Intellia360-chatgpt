@@ -19,6 +19,8 @@ export interface StudentProfileResponse {
   streakDays: number;
   lastActiveDate: string | null;
   classId: string | null;
+  /** Demo account: the whole site and every grade, switched from the header. */
+  fullAccess: boolean;
 }
 
 export async function GET() {
@@ -115,6 +117,7 @@ export async function GET() {
       streakDays: profile.streakDays,
       lastActiveDate: profile.lastActiveDate?.toISOString() ?? null,
       classId: profile.classId,
+      fullAccess: profile.fullAccess === true,
     };
 
     return NextResponse.json<AuthResponse<StudentProfileResponse>>(
@@ -213,6 +216,7 @@ export async function PATCH(request: NextRequest) {
       streakDays: profile.streakDays,
       lastActiveDate: profile.lastActiveDate?.toISOString() ?? null,
       classId: profile.classId,
+      fullAccess: profile.fullAccess === true,
     };
 
     return NextResponse.json<AuthResponse<StudentProfileResponse>>(

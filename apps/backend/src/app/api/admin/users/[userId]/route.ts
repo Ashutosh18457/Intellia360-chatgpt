@@ -23,6 +23,7 @@ import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { db } from "@/lib/db";
 import { recordAudit } from "@/lib/audit";
 import { StudentGradeSchema } from "@/lib/student/grade";
+import { DEFAULT_STUDENT_GRADE } from "@intellia360/shared/content/grades";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
 type Params = { params: Promise<{ userId: string }> };
@@ -72,7 +73,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
   );
 }
 
-// ── PATCH (name, grade, or restore) ───────────────────────────────────────────
+// ── PATCH (name, grade, full access, or restore) ──────────────────────────────
 const PatchSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters").optional(),
   /**
@@ -80,11 +81,17 @@ const PatchSchema = z.object({
    * page, so every student screen follows it from their next page load.
    */
   grade: StudentGradeSchema.optional(),
+  /**
+   * Demo account: the whole site without paying (as an administrator gets it)
+   * and every grade, switched from the student's header.
+   */
+  fullAccess: z.boolean().optional(),
   /** Clears `deletedAt`, bringing a deactivated account back with its history. */
   restore: z.boolean().optional(),
-}).refine((v) => v.name !== undefined || v.grade !== undefined || v.restore !== undefined, {
-  message: "Provide a name or grade to update, or restore: true",
-});
+}).refine(
+  (v) => v.name !== undefined || v.grade !== undefined || v.fullAccess !== undefined || v.restore !== undefined,
+  { message: "Provide a name, grade or fullAccess to update, or restore: true" }
+);
 
 export async function PATCH(req: NextRequest, { params }: Params) {
   const { session, errorResponse } = await requireAdminSession();
@@ -117,7 +124,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     );
   }
 
-  const { name, grade, restore } = result.data;
+  const { name, grade, fullAccess, restore } = result.data;
 
   const updated = await db.user.update({
     where:  { id: userId },
@@ -128,45 +135,67 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     select: { id: true, name: true, email: true, role: true, deletedAt: true },
   });
 
-  // The grade lives on the student profile. Every account gets one at sign-up;
-  // one made before that rule gets it now, with nothing earned yet.
-  let gradeBefore: string | null = null;
-  let gradeAfter: string | null = null;
-  if (grade !== undefined) {
-    const profile = await db.studentProfile.findUnique({ where: { userId }, select: { grade: true } });
-    gradeBefore = profile?.grade ?? null;
+  // Grade and full access live on the student profile. Every account gets one
+  // at sign-up; one made before that rule gets it now, with nothing earned yet.
+  const touchesProfile = grade !== undefined || fullAccess !== undefined;
+  let before: { grade: string | null; fullAccess: boolean } | null = null;
+  let after: { grade: string | null; fullAccess: boolean } | null = null;
+  if (touchesProfile) {
+    const profile = await db.studentProfile.findUnique({ where: { userId }, select: { grade: true, fullAccess: true } });
+    before = { grade: profile?.grade ?? null, fullAccess: profile?.fullAccess === true };
+    const changes = {
+      ...(grade !== undefined ? { grade } : {}),
+      ...(fullAccess !== undefined ? { fullAccess } : {}),
+    };
     const saved = await db.studentProfile.upsert({
       where:  { userId },
-      create: { userId, grade, xpPoints: 0, learningGems: 0, streakDays: 1, lastActiveDate: new Date() },
-      update: { grade },
-      select: { grade: true },
+      create: {
+        userId,
+        grade: grade ?? DEFAULT_STUDENT_GRADE,
+        fullAccess: fullAccess === true,
+        xpPoints: 0,
+        learningGems: 0,
+        streakDays: 1,
+        lastActiveDate: new Date(),
+      },
+      update: changes,
+      select: { grade: true, fullAccess: true },
     });
-    gradeAfter = saved.grade;
+    after = { grade: saved.grade, fullAccess: saved.fullAccess === true };
   }
 
   const changes = [
     ...(name !== undefined && name !== existing.name ? [`renamed to "${updated.name}"`] : []),
-    ...(grade !== undefined && gradeAfter !== gradeBefore ? [`moved from ${gradeBefore ?? "no grade"} to ${gradeAfter}`] : []),
+    ...(before && after && after.grade !== before.grade ? [`moved from ${before.grade ?? "no grade"} to ${after.grade}`] : []),
+    ...(before && after && after.fullAccess !== before.fullAccess
+      ? [after.fullAccess ? "gave full access (demo account)" : "removed full access"]
+      : []),
   ];
 
   await recordAudit({
     actor: { userId: session.userId, email: session.email, role: session.role },
-    action: restore ? "user.restore" : grade !== undefined ? "user.grade" : "user.update",
+    action: restore
+      ? "user.restore"
+      : fullAccess !== undefined
+        ? "user.full-access"
+        : grade !== undefined
+          ? "user.grade"
+          : "user.update",
     entityType: "User",
     entityId: userId,
     summary: restore
       ? `Restored deactivated account ${existing.email}`
       : `Updated ${existing.email}: ${changes.join("; ") || "no change"}`,
-    before: { name: existing.name, deletedAt: existing.deletedAt, ...(grade !== undefined ? { grade: gradeBefore } : {}) },
-    after:  { name: updated.name,  deletedAt: updated.deletedAt,  ...(grade !== undefined ? { grade: gradeAfter } : {}) },
+    before: { name: existing.name, deletedAt: existing.deletedAt, ...(before ?? {}) },
+    after:  { name: updated.name,  deletedAt: updated.deletedAt,  ...(after ?? {}) },
     request: req,
   });
 
-  return NextResponse.json<AuthResponse<typeof updated & { grade?: string | null }>>(
+  return NextResponse.json<AuthResponse<typeof updated & { grade?: string | null; fullAccess?: boolean }>>(
     {
       success: true,
       message: restore ? "User restored" : "User updated",
-      data: grade !== undefined ? { ...updated, grade: gradeAfter } : updated,
+      data: after ? { ...updated, ...after } : updated,
     },
     { status: 200 }
   );
