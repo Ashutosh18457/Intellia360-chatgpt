@@ -1,7 +1,9 @@
 /**
  * POST /api/billing/checkout — start a purchase.
  *
- * Body: { product, tier, interval, mode, learnerIds, country, currency, trial? }.
+ * Body: { product, tier, interval, mode, learnerIds, country, currency, trial?, grades? }.
+ * `grades` maps each learner id to the grade they study in ("grade7"); it is
+ * saved to each learner's profile. Every learner needs one when it is sent.
  * `trial: true` starts a membership with the free trial: the subscription's
  * billing starts when the trial ends, and the buyer authorises a payment
  * method now (card only outside India).
@@ -27,6 +29,8 @@ const CheckoutSchema = z.object({
   country: z.string().regex(/^[A-Za-z]{2}$/),
   currency: z.string().regex(/^[A-Za-z]{3}$/),
   trial: z.boolean().optional(),
+  // Optional only so a page cached from before the question still works.
+  grades: z.record(z.string().min(1).max(64), z.string().max(20)).optional(),
 });
 
 export async function POST(request: NextRequest) {

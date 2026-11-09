@@ -28,7 +28,7 @@ import { handleWebhook } from "./webhooks";
 import { createLinkCode, linkWithCode } from "./family";
 import { refundLedgerPayment } from "./refunds";
 import { BillingError, type BillingDb, type BillingDeps } from "./deps";
-import type { RazorpayClient, RazorpaySubscription } from "./razorpay";
+import { RazorpayError, type RazorpayClient, type RazorpaySubscription } from "./razorpay";
 
 const NOW = new Date("2026-10-29T10:00:00Z");
 const DAY = 86_400_000;
@@ -481,6 +481,45 @@ describe("checkout", () => {
     expect(cancelled.cancelAtPeriodEnd).toBe(true);
     expect(rp.cancelSubscription).toHaveBeenCalledWith(session.subscriptionId, true);
     expect(purchaseAccess(cancelled, NOW).grants).toBe(true);
+  });
+
+  it("saves the grade the buyer chose for each learner to their profile", async () => {
+    const { deps, fake, payer } = setup();
+    fake.table("studentProfile").push({ id: "sp1", userId: "kid1", grade: "grade1", xpPoints: 40, learningGems: 3 });
+
+    await startCheckout(deps, payer, { ...request, grades: { kid1: "grade7", kid2: "Grade 5" } });
+
+    const profiles = fake.table("studentProfile");
+    // An existing profile keeps what the learner earned; only the grade moves.
+    expect(profiles.find((p) => p.userId === "kid1")).toMatchObject({ grade: "grade7", xpPoints: 40, learningGems: 3 });
+    // A learner without a profile gets one in the chosen grade.
+    expect(profiles.find((p) => p.userId === "kid2")).toMatchObject({ grade: "grade5", xpPoints: 0 });
+  });
+
+  it("refuses a purchase that leaves out a learner's grade or names one that doesn't exist", async () => {
+    const { deps, rp, fake, payer } = setup();
+    await expect(startCheckout(deps, payer, { ...request, grades: { kid1: "grade7" } })).rejects.toThrow(/grade Diya is in/);
+    await expect(
+      startCheckout(deps, payer, { ...request, grades: { kid1: "grade7", kid2: "grade13" } })
+    ).rejects.toMatchObject({ status: 400 });
+    // Nothing was started and no profile changed.
+    expect(rp.createSubscription).not.toHaveBeenCalled();
+    expect(fake.table("membershipSubscription")).toHaveLength(0);
+    expect(fake.table("studentProfile")).toHaveLength(0);
+  });
+
+  it("leaves grades alone when Razorpay refuses the purchase, or when an older page sends none", async () => {
+    const { deps, rp, fake, payer } = setup();
+    fake.table("studentProfile").push({ id: "sp1", userId: "kid1", grade: "grade4" });
+
+    rp.createSubscription.mockRejectedValueOnce(new RazorpayError("down", 500, "SERVER_ERROR"));
+    await expect(
+      startCheckout(deps, payer, { ...request, learnerIds: ["kid1"], grades: { kid1: "grade9" } })
+    ).rejects.toMatchObject({ status: 502 });
+    expect(fake.table("studentProfile")[0].grade).toBe("grade4");
+
+    await startCheckout(deps, payer, { ...request, learnerIds: ["kid1"] });
+    expect(fake.table("studentProfile")[0].grade).toBe("grade4");
   });
 });
 
