@@ -1,7 +1,8 @@
 /**
- * An administrator changes a student's grade from the admin console. It is the
- * same StudentProfile.grade the student's header, Profile page and every
- * student screen read, so the change reaches all of them.
+ * What an administrator sets on a student from the admin console: the grade
+ * (the same StudentProfile.grade the student's header, Profile page and every
+ * student screen read) and full access, which makes a demo account that uses
+ * the whole site and every grade without paying.
  */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,26 +16,37 @@ const h = vi.hoisted(() => {
   };
   const pick = (row: Row | undefined, select?: Record<string, unknown>) =>
     row && select ? Object.fromEntries(Object.keys(select).map((k) => [k, row[k]])) : row ?? null;
+  const user = {
+    findUnique: async ({ where, select }: { where: { id?: string; email?: string }; select?: Row }) =>
+      pick(state.users.find((u) => (where.id ? u.id === where.id : u.email === where.email)), select),
+    update: async ({ where, data, select }: { where: { id: string }; data: Row; select?: Row }) => {
+      const found = state.users.find((u) => u.id === where.id)!;
+      Object.assign(found, data);
+      return pick(found, select);
+    },
+    create: async ({ data, select }: { data: Row; select?: Row }) => {
+      const created = { id: `u${state.users.length + 1}`, deletedAt: null, ...data };
+      state.users.push(created);
+      return pick(created, select);
+    },
+  };
+  const studentProfile = {
+    findUnique: async ({ where, select }: { where: { userId: string }; select?: Row }) =>
+      pick(state.profiles.find((p) => p.userId === where.userId), select),
+    upsert: async ({ where, create, update, select }: { where: { userId: string }; create: Row; update: Row; select?: Row }) => {
+      let profile = state.profiles.find((p) => p.userId === where.userId);
+      if (profile) Object.assign(profile, update);
+      else state.profiles.push((profile = { ...create }));
+      return pick(profile, select);
+    },
+    create: async ({ data }: { data: Row }) => (state.profiles.push({ ...data }), data),
+  };
   const db = {
-    user: {
-      findUnique: async ({ where, select }: { where: { id: string }; select?: Row }) =>
-        pick(state.users.find((u) => u.id === where.id), select),
-      update: async ({ where, data, select }: { where: { id: string }; data: Row; select?: Row }) => {
-        const user = state.users.find((u) => u.id === where.id)!;
-        Object.assign(user, data);
-        return pick(user, select);
-      },
-    },
-    studentProfile: {
-      findUnique: async ({ where, select }: { where: { userId: string }; select?: Row }) =>
-        pick(state.profiles.find((p) => p.userId === where.userId), select),
-      upsert: async ({ where, create, update, select }: { where: { userId: string }; create: Row; update: Row; select?: Row }) => {
-        let profile = state.profiles.find((p) => p.userId === where.userId);
-        if (profile) Object.assign(profile, update);
-        else state.profiles.push((profile = { ...create }));
-        return pick(profile, select);
-      },
-    },
+    user,
+    studentProfile,
+    teacherProfile: { create: async ({ data }: { data: Row }) => data },
+    $transaction: async <T>(fn: (tx: { user: typeof user; studentProfile: typeof studentProfile }) => Promise<T>) =>
+      fn({ user, studentProfile }),
     auditLog: { create: async ({ data }: { data: Row }) => (state.audits.push(data), data) },
   };
   return { state, db, getSession: vi.fn() };
@@ -42,8 +54,10 @@ const h = vi.hoisted(() => {
 
 vi.mock("@/lib/db", () => ({ db: h.db }));
 vi.mock("@/lib/auth/session", () => ({ getSession: h.getSession }));
+vi.mock("@/lib/auth/hash", () => ({ hashPassword: async (p: string) => `hashed:${p}` }));
 
 import { PATCH } from "@/app/api/admin/users/[userId]/route";
+import { POST as createUser } from "@/app/api/admin/users/route";
 
 const params = (userId: string) => ({ params: Promise.resolve({ userId }) });
 const patch = (userId: string, body: unknown) =>
@@ -104,5 +118,58 @@ describe("an administrator changing a student's grade", () => {
     as("STUDENT");
     expect((await patch("s1", { grade: "grade12" })).status).toBe(403);
     expect(h.state.profiles[0].grade).toBe("grade6");
+  });
+});
+
+describe("full access (demo) accounts", () => {
+  it("an administrator turns full access on and off, and it is recorded", async () => {
+    as("ADMIN");
+    const on = await patch("s1", { fullAccess: true });
+    expect(on.status).toBe(200);
+    expect((await on.json()).data).toMatchObject({ fullAccess: true, grade: "grade6" });
+    expect(h.state.profiles[0]).toMatchObject({ grade: "grade6", fullAccess: true, xpPoints: 120 });
+
+    await patch("s1", { fullAccess: false });
+    expect(h.state.profiles[0].fullAccess).toBe(false);
+
+    const summaries = h.state.audits.filter((a) => a.action === "user.full-access").map((a) => String(a.summary));
+    expect(summaries).toEqual([
+      expect.stringContaining("gave full access (demo account)"),
+      expect.stringContaining("removed full access"),
+    ]);
+  });
+
+  it("is for administrators only", async () => {
+    as("STUDENT");
+    expect((await patch("s1", { fullAccess: true })).status).toBe(403);
+    expect(h.state.profiles[0].fullAccess).toBeUndefined();
+  });
+
+  it("an administrator adds a demo student in a chosen grade, without being signed in as them", async () => {
+    as("ADMIN");
+    const res = await createUser(
+      new NextRequest("http://localhost/api/admin/users", {
+        method: "POST",
+        body: JSON.stringify({
+          name: "Demo Student",
+          email: "demo@x.test",
+          password: "Demo#Pass1",
+          role: "STUDENT",
+          grade: "grade9",
+          school: "Demo School",
+          fullAccess: true,
+        }),
+        headers: { "content-type": "application/json" },
+      })
+    );
+    expect(res.status).toBe(201);
+    expect(res.headers.get("set-cookie")).toBeNull();
+    const created = (await res.json()).data;
+    expect(created).toMatchObject({ email: "demo@x.test", role: "STUDENT" });
+    expect(h.state.profiles.find((p) => p.userId === created.id)).toMatchObject({
+      grade: "grade9",
+      school: "Demo School",
+      fullAccess: true,
+    });
   });
 });

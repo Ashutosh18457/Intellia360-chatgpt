@@ -125,24 +125,38 @@ is disabled. `BILLING_ENABLED=true` only means "open" until an administrator fir
 - **Complimentary access**: for one learner by email, or for every student and parent account at
   once. Revoke individual grants from the list.
 
-### Accounts with full access
+### Accounts with full access (demo accounts)
 
-For demo, review or staff accounts that should use the whole student portal, IntelliaPlay
-included, without buying:
+For demo, review or staff accounts that should use the whole student portal without buying:
+every page, IntelliaPlay, Smart Practice and the AI Tutor with no daily limit (what an
+administrator gets), and **every grade**: a grade picker in the student header switches the
+whole portal between Grade 1 and Grade 12.
+
+**From the admin panel** (no server access needed): Admin → Students →
+
+- **Add Student** → tick **Full access (demo account)**, or
+- **Edit** on an existing student → tick or untick **Full access (demo account)**.
+
+Demo accounts carry a **Demo** tag in the student list. Turning the switch off returns the account
+to a normal learner, who needs a membership again.
+
+**From the server**, for several accounts at once:
 
 ```bash
 # Run on: EC2 as intellia (or anywhere with the production DATABASE_URL)
 cd /srv/intellia360/current
-npm run accounts:full-access -- --email demo1@example.com --name "Demo One"                                 --email demo2@example.com --name "Demo Two"
+npm run accounts:full-access -- --email demo1@example.com --name "Demo One" \
+                                --email demo2@example.com --name "Demo Two"
 ```
 
-- A missing account is created as a student (`--role PARENT` for parents) with a verified email
-  and a random password, printed once.
-- An existing student or parent account keeps its password and just gains the access.
-- The access is two complimentary grants, Ultra and IntelliaPlay, valid until 2099. They're listed
-  at `/admin/memberships` and revoked there.
-- `--dry-run` shows what would happen without writing anything. Re-running never grants twice.
+- A missing account is created as a student (`--role PARENT` for parents) with a verified email,
+  a random password printed once, and starts in Grade 1 (`--grade grade7` to choose).
+- An existing student or parent account keeps its password and grade and gets full access.
+- `--dry-run` shows what would happen without writing anything. Re-running changes nothing.
 - Staff roles (teacher, editor, admin) never need a membership and are skipped.
+- Accounts the first version of this script set up got complimentary grants (Ultra and
+  IntelliaPlay until 2099) instead; they still work and are listed at `/admin/memberships`. Tick
+  Full access on them too for the grade picker.
 
 ## How a purchase works
 

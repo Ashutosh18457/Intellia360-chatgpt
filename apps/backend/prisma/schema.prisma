@@ -99,6 +99,11 @@ model StudentProfile {
   lastActiveDate DateTime?
   classId        String?
   class          ClassGroup? @relation(fields: [classId], references: [id])
+  // Demo / review account: the whole site without paying (as an administrator
+  // gets it) and every grade, switched from the header. Set at Admin →
+  // Students or by scripts/create-full-access-accounts.mjs. Optional, so
+  // existing profiles need no migration; missing means false.
+  fullAccess     Boolean?
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
 

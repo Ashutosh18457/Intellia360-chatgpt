@@ -19,6 +19,8 @@ export default function Header() {
     streakDays,
     currentGrade,
     gradeReady,
+    fullAccess,
+    switchGrade,
     studentName,
   } = useStudentContext();
 
@@ -53,8 +55,13 @@ export default function Header() {
 
         <div className="header-user-summary">
           <div className="header-grade-level">
-            {/* The grade changes only on the Profile page. */}
-            <GradeDisplay grade={currentGrade} ready={gradeReady} />
+            {/* Students change their grade on the Profile page; a demo
+                (full access) account can switch to any grade here. */}
+            <GradeDisplay
+              grade={currentGrade}
+              ready={gradeReady}
+              onSwitch={fullAccess ? switchGrade : undefined}
+            />
 
             <LevelProgress
               levelTitle={profile.levelTitle}

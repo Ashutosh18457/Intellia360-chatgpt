@@ -4,7 +4,7 @@ vi.mock("@/lib/db", () => ({ db: {} }));
 
 import { formatMoney, minorToMajorString, toMinorUnits } from "@intellia360/shared/billing/currencies";
 import { allowedCurrencies, searchCountries } from "@intellia360/shared/billing/countries";
-import { extraSeatMinor, seatTotalMinor } from "@intellia360/shared/billing/plans";
+import { extraSeatMinor, seatTotalMinor, UNRESTRICTED_LIMITS } from "@intellia360/shared/billing/plans";
 import { createFakeDb, type Row } from "@/lib/adaptive/test-support/fake-db";
 import { hmacHex, verifyOrderSignature, verifySubscriptionSignature, verifyWebhookSignature } from "./signatures";
 import {
@@ -794,7 +794,7 @@ describe("plans administrators control", () => {
     expect(await membershipAccess(deps.db, { userId: "kid1", role: "STUDENT" }, NOW)).toMatchObject({ hasMembership: true, tier: "ULTRA" });
   });
 
-  it("gives full access accounts the whole site through grants (scripts/create-full-access-accounts.mjs)", async () => {
+  it("still honours the long grants the first full access script gave", async () => {
     const { deps, fake } = setup();
     const until = new Date("2099-12-31T23:59:59.000Z");
     fake.table("membershipGrant").push(
@@ -807,6 +807,27 @@ describe("plans administrators control", () => {
       intelliaPlay: true,
       membershipEndsAt: until.toISOString(),
       intelliaPlayEndsAt: until.toISOString(),
+    });
+  });
+
+  it("gives a full access (demo) account the whole site, unlimited, without paying", async () => {
+    const { deps, fake } = setup();
+    fake.table("studentProfile").push(
+      { id: "sp1", userId: "kid1", grade: "grade3", fullAccess: true },
+      { id: "sp2", userId: "kid2", grade: "grade3", fullAccess: false }
+    );
+    expect(await membershipAccess(deps.db, { userId: "kid1", role: "STUDENT" }, NOW)).toMatchObject({
+      billingEnabled: true,
+      hasMembership: true,
+      tier: "ULTRA",
+      intelliaPlay: true,
+      limits: UNRESTRICTED_LIMITS,
+    });
+    // Without the switch the same learner is just a learner with no membership.
+    expect(await membershipAccess(deps.db, { userId: "kid2", role: "STUDENT" }, NOW)).toMatchObject({
+      hasMembership: false,
+      tier: "FREE",
+      intelliaPlay: false,
     });
   });
 

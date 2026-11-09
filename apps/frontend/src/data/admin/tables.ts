@@ -80,6 +80,8 @@ interface ApiUser {
   school: string | null; subject: string | null; classesCount: number | null;
   grade: string | null; xpPoints: number | null; learningGems: number | null;
   lastActiveDate: string | null;
+  /** Demo account (learners only): the whole site and every grade without paying. */
+  fullAccess?: boolean;
 }
 interface ApiCourse {
   id: string; title: string; subject: string | null; grade: string;
@@ -183,12 +185,38 @@ export async function updateUserName(id: string, name: string): Promise<{ succes
   return sendMutation(`/api/admin/users/${id}`, jsonBody("PATCH", { name }), "Failed to update account.");
 }
 
-/** Name and/or grade of a student account; only the fields given change. */
+/** Name, grade and/or full access of a student account; only the fields given change. */
 export async function updateStudent(
   id: string,
-  changes: { name?: string; grade?: string }
+  changes: { name?: string; grade?: string; fullAccess?: boolean }
 ): Promise<{ success: boolean; message: string }> {
   return sendMutation(`/api/admin/users/${id}`, jsonBody("PATCH", changes), "Failed to update student.");
+}
+
+/**
+ * A student account made by an administrator (verified, no sign-in as it).
+ * The public sign-up endpoint this used to call signed the administrator in
+ * as the new student whenever email verification was off.
+ */
+export async function createStudent(input: {
+  name: string;
+  email: string;
+  password: string;
+  grade: string;
+  school?: string;
+  fullAccess: boolean;
+}): Promise<{ success: boolean; message: string; emailVerified?: boolean }> {
+  try {
+    const res = await apiFetch("/api/admin/users", jsonBody("POST", { ...input, role: "STUDENT" }));
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.success) {
+      return { success: false, message: json?.message ?? `Failed to add student. (${res.status})` };
+    }
+    return { success: true, message: json.message ?? "Student added.", emailVerified: json.data?.emailVerified === true };
+  } catch (err) {
+    console.error("[admin] Failed to add student:", err);
+    return { success: false, message: "Network error. Please try again." };
+  }
 }
 
 export async function deleteUser(id: string): Promise<{ success: boolean; message: string }> {
@@ -228,6 +256,8 @@ export interface StudentRow {
   grade: string;
   /** The stored grade id ("grade7"), or null without a profile. */
   gradeId: string | null;
+  /** Demo account: the whole site and every grade without paying. */
+  fullAccess: boolean;
   school: string;
   xpPoints: number;
   gems: number;
@@ -246,6 +276,7 @@ export async function fetchStudents(): Promise<StudentRow[]> {
       name: u.name,
       grade: u.grade ? gradeLabel(u.grade, { subject: false }) : "—",
       gradeId: u.grade ?? null,
+      fullAccess: u.fullAccess === true,
       school: u.school ?? "—",
       xpPoints: u.xpPoints ?? 0,
       gems: u.learningGems ?? 0,

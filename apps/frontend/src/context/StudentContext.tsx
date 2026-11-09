@@ -58,6 +58,8 @@ export interface StudentProfileData {
   xpPoints?: number;
   learningGems?: number;
   streakDays?: number;
+  /** Demo account: the whole site and every grade, switched from the header. */
+  fullAccess?: boolean;
 }
 
 interface StudentContextType {
@@ -78,6 +80,13 @@ interface StudentContextType {
    * A new grade reloads that grade's curriculum and progress everywhere.
    */
   applyProfile: (profile: StudentProfileData) => void;
+  /** A demo account (full access): may switch between every grade from the header. */
+  fullAccess: boolean;
+  /**
+   * Saves a new grade on the profile, as the Profile page does, and moves every
+   * screen to it. Resolves false when the server refused.
+   */
+  switchGrade: (grade: string) => Promise<boolean>;
   curriculum: Curriculum | null;
   activeLessonId: string;
   activeLessonData: CurriculumTopic | null;
@@ -171,6 +180,7 @@ export const StudentProvider = ({ children }: { children: ReactNode }) => {
   const [studentEmail, setStudentEmail] = useState<string>("");
   const [currentGrade, setCurrentGradeState] = useState<string>(DEFAULT_STUDENT_GRADE);
   const [gradeReady, setGradeReady] = useState<boolean>(false);
+  const [fullAccess, setFullAccess] = useState<boolean>(false);
   const [curriculum, setCurriculum] = useState<Curriculum | null>(null);
 
   const [activeLessonId, setActiveLessonIdState] = useState<string>("");
@@ -200,6 +210,7 @@ export const StudentProvider = ({ children }: { children: ReactNode }) => {
     if (typeof profile.xpPoints === "number") setXpPoints(profile.xpPoints);
     if (typeof profile.learningGems === "number") setLearningGems(profile.learningGems);
     if (typeof profile.streakDays === "number") setStreakDays(profile.streakDays);
+    if (typeof profile.fullAccess === "boolean") setFullAccess(profile.fullAccess);
 
     const grade = toStudentGrade(profile.grade);
     if (grade) {
@@ -258,6 +269,25 @@ export const StudentProvider = ({ children }: { children: ReactNode }) => {
       cancelled = true;
     };
   }, [applyProfile]);
+
+  const switchGrade = useCallback(
+    async (grade: string): Promise<boolean> => {
+      try {
+        const res = await apiFetch("/api/student/me", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ grade }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.success) return false;
+        applyProfile(json.data);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [applyProfile]
+  );
 
   // An administrator can change the student's grade while this tab is open.
   // Look again when the student comes back to it, so the new grade reaches
@@ -490,6 +520,8 @@ export const StudentProvider = ({ children }: { children: ReactNode }) => {
         currentGrade,
         gradeReady,
         applyProfile,
+        fullAccess,
+        switchGrade,
         curriculum,
         activeLessonId,
         activeLessonData,
