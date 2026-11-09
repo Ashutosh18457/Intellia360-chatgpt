@@ -151,7 +151,11 @@ npm run accounts:full-access -- --email demo1@example.com --name "Demo One"     
 2. `POST /api/billing/checkout` validates the plan, learners and currency, and works out the
    amount from the price book. It then creates a Razorpay **subscription** (auto-renew; one
    immutable Razorpay plan per price version and seat count, created on demand) or an **order**
-   (pay once).
+   (pay once). The buyer must also choose each learner's grade on the buy form. The grade is
+   saved to the learner's profile (`StudentProfile.grade`, the same field the Profile page and
+   `/admin/students` → Edit change) once Razorpay accepts the purchase, so an abandoned payment
+   still keeps the grade the buyer chose. The API accepts a request without `grades` only so a
+   page cached from before this change keeps working.
 3. Razorpay Checkout opens in the browser. On success, `POST /api/billing/verify` checks the
    signature against the id the API stored and re-reads the purchase from Razorpay.
 4. Webhooks confirm the same thing independently and handle every later renewal, failure,

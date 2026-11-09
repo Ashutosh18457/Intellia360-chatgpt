@@ -306,6 +306,32 @@
   accent-color: #4f46e5;
 }
 
+.gradeList {
+  display: grid;
+  gap: 10px;
+  max-width: 420px;
+}
+
+.gradeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.gradeRow .select {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.gradeName {
+  flex: 0 1 140px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 650;
+}
+
 .summary {
   display: flex;
   flex-wrap: wrap;
