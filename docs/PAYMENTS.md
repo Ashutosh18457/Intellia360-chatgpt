@@ -125,6 +125,25 @@ is disabled. `BILLING_ENABLED=true` only means "open" until an administrator fir
 - **Complimentary access**: for one learner by email, or for every student and parent account at
   once. Revoke individual grants from the list.
 
+### Accounts with full access
+
+For demo, review or staff accounts that should use the whole student portal, IntelliaPlay
+included, without buying:
+
+```bash
+# Run on: EC2 as intellia (or anywhere with the production DATABASE_URL)
+cd /srv/intellia360/current
+npm run accounts:full-access -- --email demo1@example.com --name "Demo One"                                 --email demo2@example.com --name "Demo Two"
+```
+
+- A missing account is created as a student (`--role PARENT` for parents) with a verified email
+  and a random password, printed once.
+- An existing student or parent account keeps its password and just gains the access.
+- The access is two complimentary grants, Ultra and IntelliaPlay, valid until 2099. They're listed
+  at `/admin/memberships` and revoked there.
+- `--dry-run` shows what would happen without writing anything. Re-running never grants twice.
+- Staff roles (teacher, editor, admin) never need a membership and are skipped.
+
 ## How a purchase works
 
 1. `/pricing` → "Choose …" → `/student/membership?buy=PLUS&interval=ANNUAL&seats=2`. Signed-out
