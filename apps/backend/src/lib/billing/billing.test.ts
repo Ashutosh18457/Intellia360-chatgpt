@@ -794,6 +794,22 @@ describe("plans administrators control", () => {
     expect(await membershipAccess(deps.db, { userId: "kid1", role: "STUDENT" }, NOW)).toMatchObject({ hasMembership: true, tier: "ULTRA" });
   });
 
+  it("gives full access accounts the whole site through grants (scripts/create-full-access-accounts.mjs)", async () => {
+    const { deps, fake } = setup();
+    const until = new Date("2099-12-31T23:59:59.000Z");
+    fake.table("membershipGrant").push(
+      { id: "f1", userId: "kid1", product: "MEMBERSHIP", tier: "ULTRA", validUntil: until, revokedAt: null },
+      { id: "f2", userId: "kid1", product: "INTELLIAPLAY", tier: "INTELLIAPLAY", validUntil: until, revokedAt: null }
+    );
+    expect(await membershipAccess(deps.db, { userId: "kid1", role: "STUDENT" }, NOW)).toMatchObject({
+      hasMembership: true,
+      tier: "ULTRA",
+      intelliaPlay: true,
+      membershipEndsAt: until.toISOString(),
+      intelliaPlayEndsAt: until.toISOString(),
+    });
+  });
+
   it("follows the admin sales switch, which the server can only force off", async () => {
     const { deps } = setup();
     expect(await salesOpen(deps.db)).toBe(true); // BILLING_ENABLED=true and the switch never set

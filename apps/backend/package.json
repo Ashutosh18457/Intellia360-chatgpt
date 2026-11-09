@@ -19,7 +19,8 @@
     "db:verify-backup": "node scripts/verify-backup.mjs",
     "db:restore-curriculum": "node scripts/restore-curriculum.mjs",
     "db:maintenance": "node scripts/db-maintenance.mjs",
-    "db:indexes": "prisma db push"
+    "db:indexes": "prisma db push",
+    "accounts:full-access": "node scripts/create-full-access-accounts.mjs"
   },
   "dependencies": {
     "@intellia360/shared": "*",
