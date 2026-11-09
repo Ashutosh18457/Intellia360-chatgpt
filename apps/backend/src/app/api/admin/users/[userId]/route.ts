@@ -1,7 +1,8 @@
 /**
  * GET    /api/admin/users/[userId]   — fetch a single user (ADMIN only)
- * PATCH  /api/admin/users/[userId]   — update name, or restore a deactivated
- *                                      account (role changes go to /role)
+ * PATCH  /api/admin/users/[userId]   — update name or a student's grade, or
+ *                                      restore a deactivated account (role
+ *                                      changes go to /role)
  * DELETE /api/admin/users/[userId]   — deactivate a user (ADMIN only; not self)
  *
  * Deletion policy
@@ -21,6 +22,7 @@ import { z } from "zod";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { db } from "@/lib/db";
 import { recordAudit } from "@/lib/audit";
+import { StudentGradeSchema } from "@/lib/student/grade";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
 type Params = { params: Promise<{ userId: string }> };
@@ -70,13 +72,18 @@ export async function GET(_req: NextRequest, { params }: Params) {
   );
 }
 
-// ── PATCH (name, or restore) ──────────────────────────────────────────────────
+// ── PATCH (name, grade, or restore) ───────────────────────────────────────────
 const PatchSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters").optional(),
+  /**
+   * The student's grade: the same field the student changes on their Profile
+   * page, so every student screen follows it from their next page load.
+   */
+  grade: StudentGradeSchema.optional(),
   /** Clears `deletedAt`, bringing a deactivated account back with its history. */
   restore: z.boolean().optional(),
-}).refine((v) => v.name !== undefined || v.restore !== undefined, {
-  message: "Provide a name to update or restore: true",
+}).refine((v) => v.name !== undefined || v.grade !== undefined || v.restore !== undefined, {
+  message: "Provide a name or grade to update, or restore: true",
 });
 
 export async function PATCH(req: NextRequest, { params }: Params) {
@@ -110,33 +117,56 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     );
   }
 
+  const { name, grade, restore } = result.data;
+
   const updated = await db.user.update({
     where:  { id: userId },
     data:   {
-      ...(result.data.name !== undefined ? { name: result.data.name } : {}),
-      ...(result.data.restore ? { deletedAt: null } : {}),
+      ...(name !== undefined ? { name } : {}),
+      ...(restore ? { deletedAt: null } : {}),
     },
     select: { id: true, name: true, email: true, role: true, deletedAt: true },
   });
 
+  // The grade lives on the student profile. Every account gets one at sign-up;
+  // one made before that rule gets it now, with nothing earned yet.
+  let gradeBefore: string | null = null;
+  let gradeAfter: string | null = null;
+  if (grade !== undefined) {
+    const profile = await db.studentProfile.findUnique({ where: { userId }, select: { grade: true } });
+    gradeBefore = profile?.grade ?? null;
+    const saved = await db.studentProfile.upsert({
+      where:  { userId },
+      create: { userId, grade, xpPoints: 0, learningGems: 0, streakDays: 1, lastActiveDate: new Date() },
+      update: { grade },
+      select: { grade: true },
+    });
+    gradeAfter = saved.grade;
+  }
+
+  const changes = [
+    ...(name !== undefined && name !== existing.name ? [`renamed to "${updated.name}"`] : []),
+    ...(grade !== undefined && gradeAfter !== gradeBefore ? [`moved from ${gradeBefore ?? "no grade"} to ${gradeAfter}`] : []),
+  ];
+
   await recordAudit({
     actor: { userId: session.userId, email: session.email, role: session.role },
-    action: result.data.restore ? "user.restore" : "user.update",
+    action: restore ? "user.restore" : grade !== undefined ? "user.grade" : "user.update",
     entityType: "User",
     entityId: userId,
-    summary: result.data.restore
+    summary: restore
       ? `Restored deactivated account ${existing.email}`
-      : `Renamed ${existing.email} to "${updated.name}"`,
-    before: { name: existing.name, deletedAt: existing.deletedAt },
-    after:  { name: updated.name,  deletedAt: updated.deletedAt },
+      : `Updated ${existing.email}: ${changes.join("; ") || "no change"}`,
+    before: { name: existing.name, deletedAt: existing.deletedAt, ...(grade !== undefined ? { grade: gradeBefore } : {}) },
+    after:  { name: updated.name,  deletedAt: updated.deletedAt,  ...(grade !== undefined ? { grade: gradeAfter } : {}) },
     request: req,
   });
 
-  return NextResponse.json<AuthResponse<typeof updated>>(
+  return NextResponse.json<AuthResponse<typeof updated & { grade?: string | null }>>(
     {
       success: true,
-      message: result.data.restore ? "User restored" : "User updated",
-      data: updated,
+      message: restore ? "User restored" : "User updated",
+      data: grade !== undefined ? { ...updated, grade: gradeAfter } : updated,
     },
     { status: 200 }
   );

@@ -1,5 +1,6 @@
 import { apiFetch } from "@/lib/api";
 import { formatMoney } from "@intellia360/shared/billing/currencies";
+import { gradeLabel } from "@intellia360/shared/content/grades";
 /* ============================================================
    ADMIN TABLE DATA
    Backed by real DB-backed Admin APIs.
@@ -182,6 +183,14 @@ export async function updateUserName(id: string, name: string): Promise<{ succes
   return sendMutation(`/api/admin/users/${id}`, jsonBody("PATCH", { name }), "Failed to update account.");
 }
 
+/** Name and/or grade of a student account; only the fields given change. */
+export async function updateStudent(
+  id: string,
+  changes: { name?: string; grade?: string }
+): Promise<{ success: boolean; message: string }> {
+  return sendMutation(`/api/admin/users/${id}`, jsonBody("PATCH", changes), "Failed to update student.");
+}
+
 export async function deleteUser(id: string): Promise<{ success: boolean; message: string }> {
   return sendMutation(`/api/admin/users/${id}`, { method: "DELETE" }, "Failed to delete account.");
 }
@@ -215,7 +224,10 @@ export async function deleteUserPermanently(id: string): Promise<{ success: bool
 export interface StudentRow {
   id: string;
   name: string;
+  /** For display: "Grade 7", or "—" without a profile. */
   grade: string;
+  /** The stored grade id ("grade7"), or null without a profile. */
+  gradeId: string | null;
   school: string;
   xpPoints: number;
   gems: number;
@@ -232,7 +244,8 @@ export async function fetchStudents(): Promise<StudentRow[]> {
     return {
       id: u.id,
       name: u.name,
-      grade: u.grade ?? "—",
+      grade: u.grade ? gradeLabel(u.grade, { subject: false }) : "—",
+      gradeId: u.grade ?? null,
       school: u.school ?? "—",
       xpPoints: u.xpPoints ?? 0,
       gems: u.learningGems ?? 0,

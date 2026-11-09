@@ -45,7 +45,6 @@ import {
   planTotal,
   unlinkFamilyMember,
   useMembership,
-  loadRegion,
   verifyCheckout,
   viewerLocale,
 } from "@/lib/billing";
@@ -122,7 +121,7 @@ function useInitialChoice() {
 export default function MembershipClient() {
   const initial = useInitialChoice();
   const { access: myAccess, refresh: refreshAccess } = useMembership();
-  const { catalog, error: catalogError, setCountry, setCurrency } = useCatalog();
+  const { catalog, error: catalogError, setCountry, suggestCountry, setCurrency } = useCatalog();
   const plans = catalog?.plans ?? [];
 
   const [overview, setOverview] = useState<BillingOverview | null>(null);
@@ -156,9 +155,11 @@ export default function MembershipClient() {
     }
     setLoadError("");
     setOverview(res.data);
-    if (res.data.profile && !loadRegion()) setCountry(res.data.profile.country);
+    // The country last paid from, unless the buyer has picked one; they can
+    // always switch it in the picker.
+    if (res.data.profile) suggestCountry(res.data.profile.country);
     return res.data;
-  }, [setCountry]);
+  }, [suggestCountry]);
 
   const reload = useCallback(() => fetchBillingOverview().then(applyOverview), [applyOverview]);
 
