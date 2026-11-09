@@ -3,7 +3,17 @@
 import React, { useEffect, useMemo, useState } from "react";
 import AdminLayout from "@/components/admin/AdminLayout";
 import ReusableTable, { ColumnDef } from "@/components/admin/ReusableTable";
-import { fetchCourses, createCourse, updateCourse, deleteCourse, CourseRow } from "@/data/admin/tables";
+import { useRouter } from "next/navigation";
+import {
+  fetchCourses,
+  fetchCurriculum,
+  curriculumCourses,
+  createCourse,
+  updateCourse,
+  deleteCourse,
+  CourseRow,
+} from "@/data/admin/tables";
+import { gradeLabel } from "@intellia360/shared/content/grades";
 import { BookOpen, Star, Users } from "@/components/admin/icons";
 
 /* ─── Create Course Modal ───────────────────────────────────────────────────── */
@@ -156,6 +166,7 @@ function EditCourseModal({ course, onClose, onSaved }: { course: CourseRow; onCl
 }
 
 export default function AdminCoursesPage() {
+  const router = useRouter();
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingCourse, setEditingCourse] = useState<CourseRow | null>(null);
   const [courses, setCourses] = useState<CourseRow[]>([]);
@@ -168,9 +179,14 @@ export default function AdminCoursesPage() {
     else window.alert(result.message);
   };
 
+  // The grades' curriculum from the Lesson editor first (what students study),
+  // then any course an admin added on this page.
   const loadCourses = () => {
     setLoading(true);
-    fetchCourses().then((rows) => { setCourses(rows); setLoading(false); });
+    Promise.all([fetchCurriculum(), fetchCourses()]).then(([grades, added]) => {
+      setCourses([...curriculumCourses(grades), ...added]);
+      setLoading(false);
+    });
   };
 
   useEffect(() => { loadCourses(); }, []);
@@ -197,25 +213,25 @@ export default function AdminCoursesPage() {
       (course) => course.status !== "Published"
     ).length;
 
-    const totalLessons = courses.reduce(
-      (total, course) =>
-        total + Number(course.lessonsCount || 0),
-      0
-    );
+    // A course's lessons are its grade's, so a grade's lessons count once.
+    const lessonsByGrade = new Map<string, number>();
+    for (const course of courses) {
+      const n = Number(course.lessonsCount || 0);
+      lessonsByGrade.set(course.grade, Math.max(lessonsByGrade.get(course.grade) ?? 0, n));
+    }
+    const totalLessons = [...lessonsByGrade.values()].reduce((total, n) => total + n, 0);
 
-    const totalEnrollments = courses.reduce(
-      (total, course) =>
-        total + Number(course.enrolledStudents || 0),
-      0
+    // Enrolment is the students in a course's grade: count each grade once.
+    const studentsByGrade = new Map(
+      courses.map((course) => [course.grade, Number(course.enrolledStudents || 0)])
     );
+    const totalEnrollments = [...studentsByGrade.values()].reduce((total, n) => total + n, 0);
 
+    // Only admin-added courses carry a rating.
+    const rated = courses.filter((course) => Number(course.rating || 0) > 0);
     const averageRating =
-      totalCourses > 0
-        ? courses.reduce(
-          (total, course) =>
-            total + Number(course.rating || 0),
-          0
-        ) / totalCourses
+      rated.length > 0
+        ? rated.reduce((total, course) => total + Number(course.rating || 0), 0) / rated.length
         : 0;
 
     return {
@@ -249,7 +265,10 @@ export default function AdminCoursesPage() {
             </div>
 
             <div className="text-xs text-slate-500">
-              {row.grade} • {row.subject}
+              {gradeLabel(row.grade, { subject: false })} • {row.subject}
+              {row.source === "curriculum"
+                ? ` • ${row.chapters ?? 0} chapter${row.chapters === 1 ? "" : "s"} • Lesson editor`
+                : " • Added here"}
             </div>
           </div>
         </div>
@@ -260,7 +279,7 @@ export default function AdminCoursesPage() {
       header: "Lessons",
       accessor: (row: CourseRow) => (
         <span className="course-lessons-badge">
-          {Number(row.lessonsCount || 0)} Interactive Modules
+          {Number(row.lessonsCount || 0)} lesson{Number(row.lessonsCount || 0) === 1 ? "" : "s"}
         </span>
       ),
     },
@@ -280,7 +299,7 @@ export default function AdminCoursesPage() {
       accessor: (row: CourseRow) => (
         <span className="course-rating">
           <Star className="h-4 w-4" />
-          {Number(row.rating || 0).toFixed(1)}
+          {row.source === "curriculum" ? "—" : Number(row.rating || 0).toFixed(1)}
         </span>
       ),
     },
@@ -305,12 +324,25 @@ export default function AdminCoursesPage() {
     },
   ];
 
+  // A grade's curriculum is changed in the Lesson editor; courses added here are edited here.
+  const fromEditor = (row: CourseRow) => row.source === "curriculum";
   const courseRowActions = [
-    { label: "Edit", onClick: (row: CourseRow) => setEditingCourse(row) },
+    {
+      label: "Open lessons",
+      onClick: (row: CourseRow) => router.push(`/editor/courses?grade=${row.grade}`),
+      hidden: (row: CourseRow) => !fromEditor(row),
+    },
+    {
+      label: "Edit chapters",
+      onClick: (row: CourseRow) => router.push(`/editor/curriculum/${row.grade}`),
+      hidden: (row: CourseRow) => !fromEditor(row),
+    },
+    { label: "Edit", onClick: (row: CourseRow) => setEditingCourse(row), hidden: fromEditor },
     {
       label: "Delete",
       danger: true,
       onClick: handleDeleteCourse,
+      hidden: fromEditor,
     },
   ];
 
@@ -449,12 +481,12 @@ export default function AdminCoursesPage() {
 
         <div className="course-overview-grid">
 
-          {/* Interactive Modules */}
+          {/* Lessons */}
           <div className="course-overview-card">
 
             <div className="course-overview-header">
               <div>
-                <span>Interactive Modules</span>
+                <span>Lessons</span>
 
                 <strong>
                   {courseStats.totalLessons.toLocaleString()}
@@ -467,8 +499,8 @@ export default function AdminCoursesPage() {
             </div>
 
             <p>
-              Total interactive lessons available
-              across all courses.
+              Lessons in every grade&apos;s curriculum,
+              as the Lesson editor holds them.
             </p>
           </div>
 

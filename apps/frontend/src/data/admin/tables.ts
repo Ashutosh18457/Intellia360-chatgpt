@@ -1,6 +1,7 @@
 import { apiFetch } from "@/lib/api";
 import { formatMoney } from "@intellia360/shared/billing/currencies";
 import { gradeLabel } from "@intellia360/shared/content/grades";
+import type { AdminCurriculumGrade } from "@intellia360/shared/types/api/admin-curriculum";
 /* ============================================================
    ADMIN TABLE DATA
    Backed by real DB-backed Admin APIs.
@@ -299,6 +300,36 @@ export interface CourseRow {
   enrolledStudents: number;
   rating: number;
   status: "Published" | "Draft";
+  /**
+   * "curriculum": a grade's lessons as the Lesson editor holds them (what
+   * students study; read-only here). "catalogue": a course an admin added on
+   * this page.
+   */
+  source: "curriculum" | "catalogue";
+  /** Curriculum courses: how many chapters the grade has. */
+  chapters?: number;
+}
+
+/** Every grade's curriculum from the Lesson editor (GET /api/admin/curriculum). */
+export function fetchCurriculum(): Promise<AdminCurriculumGrade[]> {
+  return getRows<AdminCurriculumGrade>("/api/admin/curriculum", "load curriculum");
+}
+
+/** One course per grade with a curriculum: what students in that grade study. */
+export function curriculumCourses(grades: AdminCurriculumGrade[]): CourseRow[] {
+  return grades.map((g) => ({
+    id: `curriculum:${g.grade}`,
+    title: g.title,
+    subject: "Math",
+    grade: g.grade,
+    lessonsCount: g.lessons.length,
+    enrolledStudents: g.students,
+    rating: 0,
+    // Published once students can open at least one of its lessons.
+    status: g.lessons.some((l) => !l.locked) ? "Published" : "Draft",
+    source: "curriculum",
+    chapters: g.chapters,
+  }));
 }
 
 export async function fetchCourses(): Promise<CourseRow[]> {
@@ -312,6 +343,7 @@ export async function fetchCourses(): Promise<CourseRow[]> {
     enrolledStudents: c.enrolledStudents ?? 0,
     rating: c.rating ?? 0,
     status: (c.status === "PUBLISHED" ? "Published" : "Draft") as "Published" | "Draft",
+    source: "catalogue" as const,
   }));
 }
 

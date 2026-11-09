@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Search, ChevronLeft, ChevronRight, MoreVertical } from "@/components/admin/icons";
+import { Search, ChevronLeft, ChevronRight } from "@/components/admin/icons";
 
 export interface ColumnDef<T> {
   header: string;
@@ -9,10 +9,13 @@ export interface ColumnDef<T> {
   cell?: (row: T) => React.ReactNode;
 }
 
+/** A button shown on every row (unless `hidden` says otherwise for that row). */
 export interface RowAction<T> {
   label: string;
   onClick: (row: T) => void;
   danger?: boolean;
+  /** Leave the button off this row, e.g. Delete on a row that can't be deleted. */
+  hidden?: (row: T) => boolean;
 }
 
 interface ReusableTableProps<T> {
@@ -39,7 +42,6 @@ export default function ReusableTable<T extends { id: string }>({
   rowActions,
 }: ReusableTableProps<T>) {
   const [search, setSearch] = useState("");
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
 
   const filteredData = data.filter((row) =>
@@ -47,6 +49,9 @@ export default function ReusableTable<T extends { id: string }>({
       String(val).toLowerCase().includes(search.toLowerCase())
     )
   );
+
+  const actions = rowActions ?? [];
+  const hasActions = actions.length > 0;
 
   const totalPages = Math.max(1, Math.ceil(filteredData.length / ROWS_PER_PAGE));
   const currentPage = Math.min(page, totalPages);
@@ -95,13 +100,13 @@ export default function ReusableTable<T extends { id: string }>({
               {columns.map((col, idx) => (
                 <th key={idx}>{col.header}</th>
               ))}
-              <th className="admin-table-actions-col"></th>
+              {hasActions && <th className="admin-table-actions-col">Actions</th>}
             </tr>
           </thead>
           <tbody>
             {filteredData.length === 0 ? (
               <tr>
-                <td colSpan={columns.length + 1} className="admin-table-empty">
+                <td colSpan={columns.length + (hasActions ? 1 : 0)} className="admin-table-empty">
                   No records match your search query.
                 </td>
               </tr>
@@ -117,55 +122,25 @@ export default function ReusableTable<T extends { id: string }>({
                         : (row[col.accessor] as React.ReactNode)}
                     </td>
                   ))}
-                  <td style={{ position: "relative" }}>
-                    {rowActions && rowActions.length > 0 ? (
-                      <>
-                        <button
-                          type="button"
-                          className="admin-table-row-btn"
-                          aria-label="Row actions"
-                          aria-haspopup="menu"
-                          aria-expanded={openMenuId === row.id}
-                          onClick={() => setOpenMenuId((prev) => (prev === row.id ? null : row.id))}
-                        >
-                          <MoreVertical className="w-4 h-4" />
-                        </button>
-                        {openMenuId === row.id && (
-                          <>
-                            <div
-                              style={{ position: "fixed", inset: 0, zIndex: 40 }}
-                              onClick={() => setOpenMenuId(null)}
-                            />
-                            <div
-                              style={{
-                                position: "absolute", right: 0, top: "100%", zIndex: 50,
-                                background: "#fff", border: "1px solid #e2e8f0", borderRadius: 10,
-                                boxShadow: "0 10px 30px rgba(0,0,0,.12)", minWidth: 140, overflow: "hidden",
-                              }}
+                  {hasActions && (
+                    <td>
+                      {/* Visible buttons, not a "⋮" menu: the menu was too easy to miss. */}
+                      <div className="au-actions">
+                        {actions
+                          .filter((action) => !action.hidden?.(row))
+                          .map((action) => (
+                            <button
+                              key={action.label}
+                              type="button"
+                              className={`au-btn${action.danger ? " danger" : ""}`}
+                              onClick={() => action.onClick(row)}
                             >
-                              {rowActions.map((action) => (
-                                <button
-                                  key={action.label}
-                                  onClick={() => { setOpenMenuId(null); action.onClick(row); }}
-                                  style={{
-                                    display: "block", width: "100%", textAlign: "left",
-                                    padding: "9px 14px", fontSize: 12.5, fontWeight: 600, background: "none", border: "none",
-                                    color: action.danger ? "#dc2626" : "#334155", cursor: "pointer",
-                                  }}
-                                >
-                                  {action.label}
-                                </button>
-                              ))}
-                            </div>
-                          </>
-                        )}
-                      </>
-                    ) : (
-                      <button type="button" className="admin-table-row-btn" aria-label="No actions available" disabled>
-                        <MoreVertical className="w-4 h-4" />
-                      </button>
-                    )}
-                  </td>
+                              {action.label}
+                            </button>
+                          ))}
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))
             )}

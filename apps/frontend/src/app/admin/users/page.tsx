@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import AdminLayout from "@/components/admin/AdminLayout";
 import { useAuth } from "@/context/AuthContext";
 import { ALL_ROLES } from "@intellia360/shared/auth/roles";
@@ -535,6 +536,12 @@ export default function AdminUsersPage() {
                                   <button type="button" className="au-btn primary" disabled={busy} onClick={() => approve(row)}>
                                     Approve {row.requestedRole}
                                   </button>
+                                )}
+                                {row.role === "STUDENT" && (
+                                  // A student's grade and demo access are edited on the Students page.
+                                  <Link href={`/admin/students?edit=${encodeURIComponent(row.id)}`} className="au-btn au-btn-link">
+                                    Edit grade
+                                  </Link>
                                 )}
                                 <button type="button" className="au-btn" disabled={busy} onClick={() => setEditing(row)}>
                                   Change role

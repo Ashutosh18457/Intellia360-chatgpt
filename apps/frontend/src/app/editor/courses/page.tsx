@@ -33,7 +33,10 @@ export default function CoursesPage() {
       .then((j) => {
         if (j.success && j.data.length > 0) {
           setGrades(j.data);
-          setSelected(j.data[0].id);
+          // /editor/courses?grade=grade7 (the admin Courses page links here) opens that grade.
+          const wanted = new URLSearchParams(window.location.search).get("grade");
+          const grades = j.data as GradeMeta[];
+          setSelected(grades.some((g) => g.id === wanted) ? (wanted as string) : grades[0].id);
         }
       });
   }, []);

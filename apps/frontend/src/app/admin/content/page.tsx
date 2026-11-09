@@ -1,7 +1,12 @@
 "use client";
 
-import { getRows } from "@/data/admin/tables";
+import { fetchCurriculum, getRows } from "@/data/admin/tables";
 import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import type {
+  AdminCurriculumGrade,
+  LessonModuleKey,
+} from "@intellia360/shared/types/api/admin-curriculum";
 import AdminLayout from "@/components/admin/AdminLayout";
 import {
   FileText,
@@ -24,10 +29,59 @@ type ContentItem = {
   category: ContentCategory;
   url?: string | null;
   createdAt: string;
+  /** "library": added on this page. "lesson": a lesson module from the Lesson editor (read-only here). */
+  source?: "library" | "lesson";
+  /** Lesson modules: where the Lesson editor opens the lesson. */
+  editHref?: string;
 };
 
 async function fetchContentItems(): Promise<ContentItem[]> {
-  return getRows<ContentItem>("/api/admin/content", "load content");
+  const rows = await getRows<ContentItem>("/api/admin/content", "load content");
+  return rows.map((row) => ({ ...row, source: "library" as const }));
+}
+
+/** Lesson modules that belong to a library category. Practice links have no category of their own. */
+const MODULE_CATEGORY: Partial<Record<LessonModuleKey, ContentCategory>> = {
+  eduNotes: "edunotes",
+  architectureModule: "visual-models",
+  videoLesson: "videos",
+};
+
+const MODULE_LABEL: Record<LessonModuleKey, string> = {
+  eduNotes: "EduNotes",
+  architectureModule: "3D model",
+  videoLesson: "Video",
+  practiceModule: "Practice",
+};
+
+const MODULE_ORDER: LessonModuleKey[] = ["eduNotes", "architectureModule", "videoLesson", "practiceModule"];
+
+/** A /student/… path means the module uses the curated library rather than its own link. */
+const isCurated = (url: string) => url.startsWith("/");
+
+const lessonEditHref = (grade: string, lessonId: string) =>
+  `/editor/lessons/${grade}/${encodeURIComponent(lessonId)}`;
+
+/** Every lesson module in a library category, as library items. */
+function lessonContentItems(grades: AdminCurriculumGrade[]): ContentItem[] {
+  return grades.flatMap((g) =>
+    g.lessons.flatMap((lesson) =>
+      lesson.modules.flatMap((mod) => {
+        const category = MODULE_CATEGORY[mod.key];
+        if (!category) return [];
+        return [{
+          id: `lesson:${g.grade}:${lesson.id}:${mod.key}`,
+          title: lesson.title,
+          description: [g.title, lesson.chapterTitle, MODULE_LABEL[mod.key]].filter(Boolean).join(" · "),
+          category,
+          url: mod.url,
+          createdAt: "",
+          source: "lesson" as const,
+          editHref: lessonEditHref(g.grade, lesson.id),
+        }];
+      })
+    )
+  );
 }
 
 type CategoryConfig = {
@@ -93,13 +147,28 @@ export default function AdminContentPage() {
      Content State — loaded from /api/admin/content
   ========================================= */
 
+  // Resources added on this page (they can be deleted here)…
   const [contentItems, setContentItems] = useState<ContentItem[]>([]);
+  // …and the lessons' own content from the Lesson editor (changed there).
+  const [curriculum, setCurriculum] = useState<AdminCurriculumGrade[]>([]);
+  const [lessonGrade, setLessonGrade] = useState("");
   const [loading, setLoading] = useState(true);
 
+  // `loading` starts true and only hides the empty state until the first answer.
   const loadContent = () => {
-    setLoading(true);
-    fetchContentItems().then((items) => { setContentItems(items); setLoading(false); });
+    Promise.all([fetchContentItems(), fetchCurriculum()]).then(([items, grades]) => {
+      setContentItems(items);
+      setCurriculum(grades);
+      setLoading(false);
+    });
   };
+
+  const lessonItems = useMemo(() => lessonContentItems(curriculum), [curriculum]);
+  const allItems = useMemo(() => [...lessonItems, ...contentItems], [lessonItems, contentItems]);
+  const shownGrade =
+    curriculum.find((g) => g.grade === lessonGrade) ??
+    curriculum.find((g) => g.lessons.length > 0) ??
+    curriculum[0];
 
   useEffect(() => { loadContent(); }, []);
 
@@ -125,18 +194,18 @@ export default function AdminContentPage() {
   ========================================= */
 
   const contentStats = useMemo(() => {
-    const totalResources = contentItems.length;
+    const totalResources = allItems.length;
 
-    const videoResources = contentItems.filter(
+    const videoResources = allItems.filter(
       (item) => item.category === "videos"
     ).length;
 
-    const interactiveAssets = contentItems.filter(
+    const interactiveAssets = allItems.filter(
       (item) => item.category === "visual-models"
     ).length;
 
     const categoriesInUse = new Set(
-      contentItems.map((item) => item.category)
+      allItems.map((item) => item.category)
     ).size;
 
     return {
@@ -145,14 +214,14 @@ export default function AdminContentPage() {
       interactiveAssets,
       categoriesInUse,
     };
-  }, [contentItems]);
+  }, [allItems]);
 
   /* =========================================
      Category Count
   ========================================= */
 
   const getCategoryCount = (category: ContentCategory) => {
-    return contentItems.filter(
+    return allItems.filter(
       (item) => item.category === category
     ).length;
   };
@@ -262,7 +331,7 @@ export default function AdminContentPage() {
               </strong>
 
               <small>
-                Added to library
+                From lessons and added here
               </small>
             </div>
           </div>
@@ -329,7 +398,7 @@ export default function AdminContentPage() {
             Empty State
         ===================================== */}
 
-        {!loading && contentItems.length === 0 && (
+        {!loading && allItems.length === 0 && (
           <div className="content-empty-state">
             <div className="content-empty-icon">
               <FileText className="h-7 w-7" />
@@ -430,31 +499,124 @@ export default function AdminContentPage() {
                   Preview:{" "}
                   {categoryConfig.find((c) => c.id === previewCategory)?.title}
                 </h2>
-                <p>Resources currently added to this category.</p>
+                <p>The lessons&apos; own content, and resources added on this page.</p>
               </div>
             </div>
 
             <div className="content-resource-list">
-              {contentItems.filter((item) => item.category === previewCategory).length === 0 ? (
+              {allItems.filter((item) => item.category === previewCategory).length === 0 ? (
                 <p style={{ fontSize: 13, color: "#64748b" }}>No resources in this category yet.</p>
               ) : (
-                contentItems
+                allItems
                   .filter((item) => item.category === previewCategory)
                   .map((item) => (
                     <div key={item.id} className="content-resource-item">
                       <div className="content-resource-info">
                         <strong>{item.title}</strong>
                         <p>{item.description}</p>
-                        {item.url && (
+                        {item.url && isCurated(item.url) ? (
+                          <p>From the curated library</p>
+                        ) : item.url ? (
                           <a href={item.url} target="_blank" rel="noreferrer">
                             {item.url}
                           </a>
-                        )}
+                        ) : null}
                       </div>
+                      {item.editHref && (
+                        <Link href={item.editHref} className="au-btn au-btn-link">
+                          Edit lesson
+                        </Link>
+                      )}
                     </div>
                   ))
               )}
             </div>
+          </div>
+        )}
+
+        {/* =====================================
+            Lesson Content (from the Lesson editor)
+        ===================================== */}
+
+        {curriculum.length > 0 && shownGrade && (
+          <div className="content-resources-section">
+            <div className="content-resources-header">
+              <div>
+                <h2>Lesson content</h2>
+                <p>
+                  What each lesson opens for students, as the Lesson editor holds it.
+                  Change a lesson&apos;s content in the editor.
+                </p>
+              </div>
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600 }}>
+                Grade
+                <select
+                  value={shownGrade.grade}
+                  onChange={(e) => setLessonGrade(e.target.value)}
+                  style={{ height: 36, padding: "0 10px", border: "1px solid #cbd5e1", borderRadius: 10, background: "#fff" }}
+                >
+                  {curriculum.map((g) => (
+                    <option key={g.grade} value={g.grade}>
+                      {g.title} ({g.lessons.length} lesson{g.lessons.length === 1 ? "" : "s"})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            {shownGrade.error ? (
+              <p style={{ fontSize: 13, color: "#b91c1c" }}>{shownGrade.error}</p>
+            ) : shownGrade.lessons.length === 0 ? (
+              <p style={{ fontSize: 13, color: "#64748b" }}>No lessons in {shownGrade.title} yet.</p>
+            ) : (
+              <div className="table-responsive">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Lesson</th>
+                      {MODULE_ORDER.map((key) => (
+                        <th key={key}>{MODULE_LABEL[key]}</th>
+                      ))}
+                      <th className="admin-table-actions-col">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shownGrade.lessons.map((lesson) => (
+                      <tr key={lesson.id}>
+                        <td>
+                          <div style={{ fontWeight: 600, color: "#0f172a" }}>{lesson.title}</div>
+                          <div style={{ fontSize: 12, color: "#64748b" }}>
+                            {lesson.chapterTitle || "No chapter"}
+                            {lesson.locked ? " · Locked" : ""}
+                          </div>
+                        </td>
+                        {MODULE_ORDER.map((key) => {
+                          const mod = lesson.modules.find((m) => m.key === key);
+                          return (
+                            <td key={key}>
+                              {!mod ? (
+                                <span style={{ color: "#94a3b8" }}>—</span>
+                              ) : isCurated(mod.url) ? (
+                                <span title="From the curated library">✓ Library</span>
+                              ) : (
+                                <a href={mod.url} target="_blank" rel="noreferrer">
+                                  ✓ Open
+                                </a>
+                              )}
+                            </td>
+                          );
+                        })}
+                        <td>
+                          <Link href={lessonEditHref(shownGrade.grade, lesson.id)} className="au-btn au-btn-link">
+                            Edit lesson
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         )}
 
@@ -469,8 +631,8 @@ export default function AdminContentPage() {
               <div>
                 <h2>Added Resources</h2>
                 <p>
-                  Resources currently added to the frontend
-                  content library.
+                  Resources added on this page. Lesson content is
+                  changed in the Lesson editor.
                 </p>
               </div>
             </div>

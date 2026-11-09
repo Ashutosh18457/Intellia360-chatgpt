@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import AdminLayout from "@/components/admin/AdminLayout";
 import ReusableTable, { ColumnDef } from "@/components/admin/ReusableTable";
 import { createStudent, fetchStudents, updateStudent, deleteUser, StudentRow } from "@/data/admin/tables";
@@ -205,6 +205,19 @@ export default function AdminStudentsPage() {
   };
 
   useEffect(() => { loadStudents(); }, []);
+
+  // Users & Roles links a student here as /admin/students?edit=<userId>: open
+  // their Edit window (grade, demo access) once the list has loaded.
+  const editLinkHandled = useRef(false);
+  useEffect(() => {
+    if (loading || editLinkHandled.current) return;
+    editLinkHandled.current = true;
+    const id = new URLSearchParams(window.location.search).get("edit");
+    const row = id ? students.find((s) => s.id === id) : undefined;
+    // One-time deep-link handoff after the first load, not a render-driven update.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (row) setEditingStudent(row);
+  }, [loading, students]);
 
   /* =========================================
      Dynamic Student Statistics
