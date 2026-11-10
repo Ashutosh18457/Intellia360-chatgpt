@@ -109,6 +109,7 @@ export default function IntelliaPlayPage() {
           referrerPolicy="strict-origin-when-cross-origin"
         />
       </section>
+      </section>
 
       <SiteFooter />
     </main>

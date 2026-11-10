@@ -11,6 +11,9 @@
  * mirrored into MongoDB because src/data/grades is not covered by any database
  * backup; on a read-only host (Vercel) the mirror alone — where the file write
  * used to fail with an unhandled EROFS 500.
+ *
+ * A save that repeats a lesson the grade already has is refused; repeats that
+ * were there before the save are left for the Lesson editor to merge.
  */
 import { NextRequest, NextResponse } from "next/server";
 import { requireEditorSession } from "@/lib/editor/require-editor-session";
@@ -24,6 +27,7 @@ import {
   writeStoreDocument,
   type StoredDocument,
 } from "@/lib/content/curriculum-store";
+import { addedDuplicates } from "@/lib/content/lesson-catalog";
 import { recordAudit } from "@/lib/audit";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
@@ -31,6 +35,14 @@ type Params = { params: Promise<{ gradeId: string }> };
 
 function fail(message: string, status: number) {
   return NextResponse.json<AuthResponse>({ success: false, message }, { status });
+}
+
+/** The 409 for a save that repeats a lesson, or null when it doesn't. */
+function duplicateFailure(before: unknown, after: unknown) {
+  const repeated = addedDuplicates(before, after);
+  return repeated.length
+    ? fail(`A lesson can only appear once in a grade. Repeated: ${repeated.join(", ")}.`, 409)
+    : null;
 }
 
 /** Turns anything thrown while handling the curriculum into a JSON response, never a bare 500. */
@@ -85,8 +97,11 @@ export async function PUT(request: NextRequest, { params }: Params) {
     if (!(await storeGradeExists(gradeId))) return fail(`Grade directory not found: ${gradeId}`, 404);
 
     const relPath = storePath(gradeId, "curriculum.json");
-    // Only needed for the audit entry — an unreadable previous version must not block the save.
+    // An unreadable previous version must not block the save.
     const previous = await readStoreDocument(relPath).catch(() => null);
+
+    const duplicates = duplicateFailure(previous, body);
+    if (duplicates) return duplicates;
 
     const saved = await writeStoreDocument(
       { path: relPath, gradeId, kind: "curriculum", content: body, updatedBy: session.userId },
@@ -130,6 +145,9 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     if (!body) return fail("Request body must be a valid JSON object", 422);
 
     const merged = { ...(existing as Record<string, unknown>), ...body };
+
+    const duplicates = duplicateFailure(existing, merged);
+    if (duplicates) return duplicates;
 
     const saved = await writeStoreDocument(
       { path: relPath, gradeId, kind: "curriculum", content: merged, updatedBy: session.userId },

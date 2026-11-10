@@ -5053,6 +5053,13 @@
   transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
 }
 
+/* A link that looks like the row's buttons. */
+.au-btn-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
 .au-btn:hover:not(:disabled) {
   border-color: var(--admin-accent);
   color: var(--admin-accent);

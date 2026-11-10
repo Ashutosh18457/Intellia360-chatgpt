@@ -24,6 +24,7 @@ vi.mock("@/lib/ai/groqProvider", async (importOriginal) => ({
 import { GET as overviewGET } from "@/app/api/student/adaptive-learning/route";
 import { GET as masteryGET } from "@/app/api/student/adaptive-learning/mastery/route";
 import { GET as recommendationsGET } from "@/app/api/student/adaptive-learning/recommendations/route";
+import { GET as progressGET } from "@/app/api/student/adaptive-learning/progress/route";
 import { GET as quizGET } from "@/app/api/student/quiz/[quizId]/route";
 import { POST as submitPOST } from "@/app/api/student/quiz/submit/route";
 import { POST as tutorPOST } from "@/app/api/student/ai-tutor/route";
@@ -89,6 +90,7 @@ describe("authentication and roles", () => {
     ["overview", () => overviewGET()],
     ["mastery", () => masteryGET(req("/api/student/adaptive-learning/mastery"))],
     ["recommendations", () => recommendationsGET(req("/api/student/adaptive-learning/recommendations"))],
+    ["progress", () => progressGET(req("/api/student/adaptive-learning/progress"))],
     ["quiz", () => quizGET(req("/api/student/quiz/adaptive"), params({ quizId: "adaptive" }))],
     ["submit", () => submitPOST(req("/api/student/quiz/submit", { quizId: "adaptive", answers: {} }))],
     ["ai-tutor", () => tutorPOST(req("/api/student/ai-tutor", { message: "hi" }))],
@@ -168,6 +170,20 @@ describe("validation", () => {
     expect(res.status).toBe(400);
   });
 
+  it.each(["6", "91", "abc", "7.5"])("progress rejects days=%s", async (days) => {
+    const res = await progressGET(req(`/api/student/adaptive-learning/progress?days=${days}`));
+    expect(res.status).toBe(400);
+  });
+
+  it("progress defaults to 30 days and honours a valid range", async () => {
+    const byDefault = (await (await progressGET(req("/api/student/adaptive-learning/progress"))).json()).data;
+    expect(byDefault.days).toBe(30);
+    expect(byDefault.masteryHistory).toHaveLength(30);
+    const week = (await (await progressGET(req("/api/student/adaptive-learning/progress?days=7"))).json()).data;
+    expect(week.activity).toHaveLength(7);
+    expect(week.activity[6].date).toBe(todayKey());
+  });
+
   it("recommendations honours a valid limit", async () => {
     const body = await (await recommendationsGET(req("/api/student/adaptive-learning/recommendations?limit=1"))).json();
     expect(body.data.recommendations).toHaveLength(1);
@@ -230,6 +246,36 @@ describe("adaptive quiz, end to end", () => {
 
     const overview = await (await overviewGET()).json();
     expect(overview.data.summary.totalResponses).toBe(5);
+  });
+
+  it("shows up in progress: history, activity, mistakes and today's mastery", async () => {
+    const quiz = (await (await quizGET(req("/api/student/quiz/adaptive"), params({ quizId: "adaptive" }))).json()).data;
+    const answers = Object.fromEntries(
+      quiz.questions.map((q: { id: string }, i: number) => {
+        const question = getQuestion(q.id)!;
+        // First answer wrong, the rest right.
+        const pick = i === 0 ? question.options.find((o) => !o.isCorrect)! : question.options.find((o) => o.isCorrect)!;
+        return [q.id, pick.id];
+      })
+    );
+    await submitPOST(req("/api/student/quiz/submit", { quizId: "adaptive", sessionId: quiz.sessionId, answers }));
+
+    // Another student's activity never appears.
+    signIn(OTHER);
+    const other = (await (await quizGET(req("/api/student/quiz/adaptive"), params({ quizId: "adaptive" }))).json()).data;
+    await submitPOST(req("/api/student/quiz/submit", { quizId: "adaptive", sessionId: other.sessionId, answers: {} }));
+    signIn(STUDENT);
+
+    const progress = (await (await progressGET(req("/api/student/adaptive-learning/progress?days=7"))).json()).data;
+    expect(progress.quizzes).toHaveLength(1);
+    expect(progress.quizzes[0]).toMatchObject({ kind: "placement", title: "Placement quiz", correct: 4, total: 5 });
+    expect(progress.quizzes[0].mastery.length).toBeGreaterThan(0);
+    expect(progress.totals).toEqual({ answered: 5, correct: 4, quizzes: 1, activeDays: 1 });
+    expect(progress.mistakes.map((m: { questionId: string }) => m.questionId)).toEqual([quiz.questions[0].id]);
+
+    const overview = (await (await overviewGET()).json()).data;
+    expect(progress.masteryHistory[6].overall).toBe(overview.summary.overallMastery);
+    expect(progress.nextQuiz.kind).toBe("focused");
   });
 
   it("a session cannot be submitted by another student", async () => {
@@ -404,9 +450,11 @@ describe("AI tutor", () => {
   it("never writes learning records", async () => {
     seedMastery(STUDENT, "fractions", [true, true, true]);
     h.getTutorResponse.mockResolvedValue("ok");
-    const before = JSON.stringify(fake.tables());
+    // The daily question counter (usageCounter) is billing, not learning.
+    const learning = () => JSON.stringify({ ...fake.tables(), usageCounter: undefined });
+    const before = learning();
     await tutorPOST(req("/api/student/ai-tutor", { message: "Quiz me", lessonId: "meaning-of-fractions" }));
-    expect(JSON.stringify(fake.tables())).toBe(before);
+    expect(learning()).toBe(before);
   });
 
   it("still answers when the learner profile cannot be built", async () => {

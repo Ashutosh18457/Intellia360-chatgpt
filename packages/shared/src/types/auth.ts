@@ -50,7 +50,7 @@ export interface RegisterInput {
   password:      string;
   confirmPassword: string;
   requestedRole?: string;   // intent only — server always creates STUDENT
-  grade?:        string;    // optional grade hint for student profile
+  grade?:        string;    // grade id picked at sign-up ("grade7"); becomes the profile grade
   agreeToTerms:  boolean;
 }
 

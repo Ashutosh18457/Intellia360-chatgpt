@@ -93,6 +93,24 @@ export const sidebarSections: MenuSection[] = [
         path: "/admin/payments",
       },
       {
+        id: "memberships",
+        label: "Memberships",
+        icon: "Crown",
+        path: "/admin/memberships",
+      },
+      {
+        id: "plans",
+        label: "Plans",
+        icon: "Sparkles",
+        path: "/admin/plans",
+      },
+      {
+        id: "pricing",
+        label: "Pricing",
+        icon: "IndianRupee",
+        path: "/admin/pricing",
+      },
+      {
         id: "reports",
         label: "Reports",
         icon: "FileText",

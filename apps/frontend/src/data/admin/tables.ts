@@ -1,4 +1,7 @@
 import { apiFetch } from "@/lib/api";
+import { formatMoney } from "@intellia360/shared/billing/currencies";
+import { gradeLabel } from "@intellia360/shared/content/grades";
+import type { AdminCurriculumGrade } from "@intellia360/shared/types/api/admin-curriculum";
 /* ============================================================
    ADMIN TABLE DATA
    Backed by real DB-backed Admin APIs.
@@ -78,6 +81,8 @@ interface ApiUser {
   school: string | null; subject: string | null; classesCount: number | null;
   grade: string | null; xpPoints: number | null; learningGems: number | null;
   lastActiveDate: string | null;
+  /** Demo account (learners only): the whole site and every grade without paying. */
+  fullAccess?: boolean;
 }
 interface ApiCourse {
   id: string; title: string; subject: string | null; grade: string;
@@ -86,6 +91,8 @@ interface ApiCourse {
 interface ApiPayment {
   id: string; transactionId: string; payerName: string; schoolOrUser: string | null;
   amount: number; date: string; method: string; status: string;
+  // Razorpay payments only (src/lib/billing on the API); absent on manual invoices.
+  currency?: string | null; amountMinor?: number | null; kind?: string | null; refundOf?: string | null;
 }
 
 /* ============================================================
@@ -179,6 +186,40 @@ export async function updateUserName(id: string, name: string): Promise<{ succes
   return sendMutation(`/api/admin/users/${id}`, jsonBody("PATCH", { name }), "Failed to update account.");
 }
 
+/** Name, grade and/or full access of a student account; only the fields given change. */
+export async function updateStudent(
+  id: string,
+  changes: { name?: string; grade?: string; fullAccess?: boolean }
+): Promise<{ success: boolean; message: string }> {
+  return sendMutation(`/api/admin/users/${id}`, jsonBody("PATCH", changes), "Failed to update student.");
+}
+
+/**
+ * A student account made by an administrator (verified, no sign-in as it).
+ * The public sign-up endpoint this used to call signed the administrator in
+ * as the new student whenever email verification was off.
+ */
+export async function createStudent(input: {
+  name: string;
+  email: string;
+  password: string;
+  grade: string;
+  school?: string;
+  fullAccess: boolean;
+}): Promise<{ success: boolean; message: string; emailVerified?: boolean }> {
+  try {
+    const res = await apiFetch("/api/admin/users", jsonBody("POST", { ...input, role: "STUDENT" }));
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.success) {
+      return { success: false, message: json?.message ?? `Failed to add student. (${res.status})` };
+    }
+    return { success: true, message: json.message ?? "Student added.", emailVerified: json.data?.emailVerified === true };
+  } catch (err) {
+    console.error("[admin] Failed to add student:", err);
+    return { success: false, message: "Network error. Please try again." };
+  }
+}
+
 export async function deleteUser(id: string): Promise<{ success: boolean; message: string }> {
   return sendMutation(`/api/admin/users/${id}`, { method: "DELETE" }, "Failed to delete account.");
 }
@@ -212,7 +253,12 @@ export async function deleteUserPermanently(id: string): Promise<{ success: bool
 export interface StudentRow {
   id: string;
   name: string;
+  /** For display: "Grade 7", or "—" without a profile. */
   grade: string;
+  /** The stored grade id ("grade7"), or null without a profile. */
+  gradeId: string | null;
+  /** Demo account: the whole site and every grade without paying. */
+  fullAccess: boolean;
   school: string;
   xpPoints: number;
   gems: number;
@@ -229,7 +275,9 @@ export async function fetchStudents(): Promise<StudentRow[]> {
     return {
       id: u.id,
       name: u.name,
-      grade: u.grade ?? "—",
+      grade: u.grade ? gradeLabel(u.grade, { subject: false }) : "—",
+      gradeId: u.grade ?? null,
+      fullAccess: u.fullAccess === true,
       school: u.school ?? "—",
       xpPoints: u.xpPoints ?? 0,
       gems: u.learningGems ?? 0,
@@ -252,6 +300,36 @@ export interface CourseRow {
   enrolledStudents: number;
   rating: number;
   status: "Published" | "Draft";
+  /**
+   * "curriculum": a grade's lessons as the Lesson editor holds them (what
+   * students study; read-only here). "catalogue": a course an admin added on
+   * this page.
+   */
+  source: "curriculum" | "catalogue";
+  /** Curriculum courses: how many chapters the grade has. */
+  chapters?: number;
+}
+
+/** Every grade's curriculum from the Lesson editor (GET /api/admin/curriculum). */
+export function fetchCurriculum(): Promise<AdminCurriculumGrade[]> {
+  return getRows<AdminCurriculumGrade>("/api/admin/curriculum", "load curriculum");
+}
+
+/** One course per grade with a curriculum: what students in that grade study. */
+export function curriculumCourses(grades: AdminCurriculumGrade[]): CourseRow[] {
+  return grades.map((g) => ({
+    id: `curriculum:${g.grade}`,
+    title: g.title,
+    subject: "Math",
+    grade: g.grade,
+    lessonsCount: g.lessons.length,
+    enrolledStudents: g.students,
+    rating: 0,
+    // Published once students can open at least one of its lessons.
+    status: g.lessons.some((l) => !l.locked) ? "Published" : "Draft",
+    source: "curriculum",
+    chapters: g.chapters,
+  }));
 }
 
 export async function fetchCourses(): Promise<CourseRow[]> {
@@ -265,6 +343,7 @@ export async function fetchCourses(): Promise<CourseRow[]> {
     enrolledStudents: c.enrolledStudents ?? 0,
     rating: c.rating ?? 0,
     status: (c.status === "PUBLISHED" ? "Published" : "Draft") as "Published" | "Draft",
+    source: "catalogue" as const,
   }));
 }
 
@@ -297,27 +376,51 @@ export interface PaymentRow {
   transactionId: string;
   payerName: string;
   schoolOrUser: string;
+  /** Whole rupees (the INR equivalent for foreign-currency payments) — what revenue KPIs add up. */
   amount: string;
+  /** What was actually charged, in its own currency: "₹1,799.00", "$47.99". */
+  amountLabel: string;
+  /** INR equivalent shown under a foreign-currency amount, or null. */
+  inrLabel: string | null;
   date: string;
   method: string;
   status: "Completed" | "Pending" | "Refunded";
+  /** A Razorpay payment that can still be refunded from here. */
+  refundable: boolean;
 }
 
 export async function fetchPayments(): Promise<PaymentRow[]> {
   const rows = await getRows<ApiPayment>("/api/admin/payments", "load payments");
-  return rows.map((p) => ({
-    id: p.id,
-    transactionId: p.transactionId,
-    payerName: p.payerName,
-    schoolOrUser: p.schoolOrUser ?? "—",
-    amount: String(p.amount),
-    date: new Date(p.date).toLocaleDateString(),
-    method: p.method,
-    status: (p.status === "COMPLETED" ? "Completed" : p.status === "REFUNDED" ? "Refunded" : "Pending") as
+  const refunded = new Set(rows.map((p) => p.refundOf).filter(Boolean));
+  return rows.map((p) => {
+    const foreign = !!p.currency && p.currency !== "INR" && typeof p.amountMinor === "number";
+    const status = (p.status === "COMPLETED" ? "Completed" : p.status === "REFUNDED" ? "Refunded" : "Pending") as
       | "Completed"
       | "Pending"
-      | "Refunded",
-  }));
+      | "Refunded";
+    return {
+      id: p.id,
+      transactionId: p.transactionId,
+      payerName: p.payerName,
+      schoolOrUser: p.schoolOrUser ?? "—",
+      amount: String(p.amount),
+      amountLabel:
+        p.currency && typeof p.amountMinor === "number"
+          ? formatMoney(p.amountMinor, p.currency, "en-IN", { keepDecimals: true })
+          : `₹${Number(p.amount || 0).toLocaleString("en-IN")}`,
+      inrLabel: foreign ? (p.amount > 0 ? `≈ ₹${p.amount.toLocaleString("en-IN")}` : "INR amount pending") : null,
+      date: new Date(p.date).toLocaleDateString(),
+      method: p.method,
+      status,
+      refundable:
+        status === "Completed" && p.transactionId.startsWith("pay_") && p.kind !== "REFUND" && !refunded.has(p.id),
+    };
+  });
+}
+
+/** Refund a Razorpay payment in full and end the access it bought. */
+export async function refundPayment(id: string): Promise<{ success: boolean; message: string }> {
+  return sendMutation(`/api/admin/payments/${encodeURIComponent(id)}/refund`, { method: "POST" }, "Refund failed.");
 }
 
 export async function createPayment(input: {

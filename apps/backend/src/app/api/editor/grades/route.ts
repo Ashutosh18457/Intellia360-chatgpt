@@ -22,7 +22,7 @@ import {
   UnsafePathError,
   writeStoreDocument,
 } from "@/lib/content/curriculum-store";
-import { listLessons } from "@/lib/content/lesson-store";
+import { listGradeLessons } from "@/lib/content/lesson-catalog";
 import { recordAudit } from "@/lib/audit";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
@@ -73,7 +73,7 @@ export async function GET() {
       [...ids].sort().map(async (id) => ({
         id,
         label: id.replace("grade", "Grade "),
-        lessonCount: (await listLessons(id)).length,
+        lessonCount: (await listGradeLessons(id)).length,
         hasCurriculum: await storeDocumentExists(storePath(id, "curriculum.json")),
         hasDashboard: await storeDocumentExists(storePath(id, "dashboard.json")),
       }))

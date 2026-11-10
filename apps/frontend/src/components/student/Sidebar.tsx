@@ -4,6 +4,8 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useStudentContext } from "@/context/StudentContext";
+import { useMembership } from "@/lib/billing";
+import { gradeLabel } from "@intellia360/shared/content/grades";
 
 type NavItem = {
   label: string;
@@ -13,6 +15,7 @@ type NavItem = {
 
 type IconName =
   | "learning"
+  | "adaptive"
   | "courses"
   | "assignments"
   | "quizzes"
@@ -20,18 +23,24 @@ type IconName =
   | "leaderboard"
   | "notifications"
   | "profile"
-  | "lessons";
+  | "lessons"
+  | "play"
+  | "membership";
 
 export default function Sidebar() {
   const {
     curriculum,
     currentGrade,
+    gradeReady,
     activeLessonData,
     setActiveLessonId,
     completedLessons,
   } = useStudentContext();
 
   const pathname = usePathname();
+  const { access } = useMembership();
+  // The IntelliaPlay add-on: shown locked until bought (never while billing is off).
+  const playLocked = access !== null && !access.intelliaPlay;
 
   const [collapsed, setCollapsed] = useState(false);
   const [lessonsOpen, setLessonsOpen] = useState(true);
@@ -122,6 +131,11 @@ export default function Sidebar() {
       href: "/student/dashboard",
     },
     {
+      label: "Learning Path",
+      icon: "adaptive",
+      href: "/student/adaptive-learning",
+    },
+    {
       label: "Courses",
       icon: "courses",
       href: "/student/courses",
@@ -147,9 +161,19 @@ export default function Sidebar() {
       href: "/student/leaderboard",
     },
     {
+      label: "IntelliaPlay",
+      icon: "play",
+      href: "/student/intelliaplay",
+    },
+    {
       label: "Notifications",
       icon: "notifications",
       href: "/student/notifications",
+    },
+    {
+      label: "Membership",
+      icon: "membership",
+      href: "/student/membership",
     },
     {
       label: "Profile",
@@ -273,6 +297,12 @@ export default function Sidebar() {
 
                   {item.label === "Notifications" && !collapsed && (
                     <span className="student-sidebar-badge">NEW</span>
+                  )}
+
+                  {item.label === "IntelliaPlay" && playLocked && !collapsed && (
+                    <span className="student-sidebar-badge" aria-label="Add-on, not unlocked">
+                      <LockIcon />
+                    </span>
                   )}
                 </Link>
               ))}
@@ -513,7 +543,7 @@ export default function Sidebar() {
 
               <div>
                 <strong>
-                  {currentGrade?.toUpperCase()}
+                  {gradeReady ? gradeLabel(currentGrade, { subject: false }) : "…"}
                 </strong>
 
                 <span>
@@ -608,6 +638,13 @@ function SidebarIcon({ name }: { name: IconName }) {
         <path d="M8 7h8M8 10h6" />
       </>
     ),
+    adaptive: (
+      <>
+        <path d="M3 20h18" />
+        <path d="m4 15 4.5-4.5 3.5 3 7-7.5" />
+        <path d="M15 6h4v4" />
+      </>
+    ),
     courses: (
       <>
         <path d="M4 6.5 12 3l8 3.5L12 10 4 6.5Z" />
@@ -659,6 +696,20 @@ function SidebarIcon({ name }: { name: IconName }) {
         <path d="m4 6 8-3 8 3-8 3-8-3Z" />
         <path d="m4 10 8 3 8-3M4 14l8 3 8-3" />
         <path d="M12 9v8" />
+      </>
+    ),
+    play: (
+      <>
+        <rect x="2.5" y="7" width="19" height="11" rx="5.5" />
+        <path d="M7.5 10.5v4M5.5 12.5h4" />
+        <path d="M15.5 11.5h.01M18 13.5h.01" />
+      </>
+    ),
+    membership: (
+      <>
+        <rect x="3" y="5.5" width="18" height="13" rx="2.5" />
+        <path d="M3 10h18" />
+        <path d="M7 15h4" />
       </>
     ),
   };

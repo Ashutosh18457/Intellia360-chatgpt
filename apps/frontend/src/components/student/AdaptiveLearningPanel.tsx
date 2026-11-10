@@ -187,16 +187,21 @@ export default function AdaptiveLearningPanel() {
           </p>
         </div>
 
-        {summary && summary.overallMastery !== null && (
-          <div className={styles.overall}>
-            <span className={styles.overallValue}>{summary.overallMastery}%</span>
-            <span className={styles.overallLabel}>
-              overall
-              <br />
-              mastery
-            </span>
-          </div>
-        )}
+        <div className={styles.headerAside}>
+          {summary && summary.overallMastery !== null && (
+            <div className={styles.overall}>
+              <span className={styles.overallValue}>{summary.overallMastery}%</span>
+              <span className={styles.overallLabel}>
+                overall
+                <br />
+                mastery
+              </span>
+            </div>
+          )}
+          <Link href="/student/adaptive-learning" className={styles.secondaryAction}>
+            Open full dashboard →
+          </Link>
+        </div>
       </div>
 
       {state.status === "loading" && <LoadingState />}
@@ -255,7 +260,14 @@ export default function AdaptiveLearningPanel() {
           <div className={styles.grid}>
             <div className={styles.column}>
               <h3 className={styles.sectionTitle}>Recommended for you</h3>
-              {data.recommendations.length === 0 ? (
+              {data.recommendationsLocked ? (
+                <p className={styles.muted}>
+                  Personalised recommendations and Smart Practice aren&apos;t part of your membership.{" "}
+                  <Link href="/student/membership" className={styles.linkButton}>
+                    See plans →
+                  </Link>
+                </p>
+              ) : data.recommendations.length === 0 ? (
                 <p className={styles.muted}>
                   You&apos;re all caught up. Keep practising to keep your topics fresh.
                 </p>

@@ -17,11 +17,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireStudentSession } from "@/lib/student/require-student-session";
+import { requireMembership } from "@/lib/billing/guards";
 import { getDailyQuestions, todayKey } from "@/lib/streak/questions";
 import { getNewStreakBadges, PERFECT_SCORE_BADGE } from "@intellia360/shared/streak/badges";
 import { db } from "@/lib/db";
 import { getQuestion } from "@/lib/adaptive/question-bank";
 import { recordEvidenceSafely } from "@/lib/adaptive/store";
+import { gemMultiplier } from "@/lib/billing/rewards";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
 // ── Reward table ──────────────────────────────────────────────────────────────
@@ -61,6 +63,8 @@ export async function POST(request: NextRequest) {
   try {
     const { session, errorResponse } = await requireStudentSession();
     if (errorResponse) return errorResponse;
+    const needsPlan = await requireMembership(session);
+    if (needsPlan) return needsPlan;
 
     const dateKey = todayKey();
 
@@ -190,6 +194,9 @@ export async function POST(request: NextRequest) {
         description: PERFECT_SCORE_BADGE.description,
       });
     }
+
+    // Membership boosts gems only; XP (which ranks the leaderboard) never changes.
+    gemBase *= await gemMultiplier(db, session, new Date());
 
     // ── 7. Persist everything in one transaction ───────────────────────────
     const updated = await db.$transaction(async (tx) => {

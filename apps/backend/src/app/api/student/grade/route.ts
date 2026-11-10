@@ -2,10 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireStudentSession } from "@/lib/student/require-student-session";
 import { db } from "@/lib/db";
+import { StudentGradeSchema } from "@/lib/student/grade";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
+/**
+ * Kept for older clients. The student app changes the grade from the Profile
+ * page through PATCH /api/student/me; the header no longer can.
+ */
 const UpdateGradeSchema = z.object({
-  grade: z.string().min(1, "Grade is required"),
+  grade: StudentGradeSchema,
 });
 
 export async function PATCH(request: NextRequest) {

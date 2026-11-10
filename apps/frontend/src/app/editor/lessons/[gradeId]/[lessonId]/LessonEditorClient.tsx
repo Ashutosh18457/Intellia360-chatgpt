@@ -266,6 +266,11 @@ export default function LessonEditorPage() {
                   </label>
                 </div>
               </div>
+              <p className="ed-field-hint" style={{ marginTop: 10 }}>
+                Students see the chapter title above every lesson in the chapter, so changing it here renames the
+                chapter for all of them. To move this lesson, change the Chapter ID; an ID the grade doesn&apos;t have
+                yet starts a new chapter, so give it a new title too.
+              </p>
             </div>
           </div>
 
@@ -300,7 +305,11 @@ export default function LessonEditorPage() {
                           value={mod.url}
                           aria-invalid={!!error}
                           aria-describedby={`${inputId}-hint`}
-                          onChange={(e) => updateModule(key, { url: e.target.value })}
+                          // Pasting a link into an empty module means it should be used.
+                          onChange={(e) => updateModule(key, {
+                            url: e.target.value,
+                            enabled: mod.enabled || (!mod.url && !!e.target.value.trim()),
+                          })}
                         />
                         <label className="ed-check-label" style={{ flexShrink: 0 }}>
                           <input

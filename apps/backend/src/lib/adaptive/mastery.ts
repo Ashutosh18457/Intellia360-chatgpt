@@ -44,7 +44,7 @@ import {
 } from "@/lib/adaptive/config";
 
 /** Where a piece of evidence came from — informational, never trusted for scoring. */
-export type EvidenceSource = "adaptive" | "practice" | "daily";
+export type EvidenceSource = "adaptive" | "practice" | "daily" | "test";
 
 /** One graded response. Kept short: up to `windowSize` of these live on each row. */
 export interface EvidenceItem {
@@ -326,7 +326,7 @@ export function parseEvidence(value: unknown): EvidenceItem[] {
     const item = raw as Record<string, unknown>;
     if (typeof item.q !== "string" || typeof item.c !== "boolean" || typeof item.at !== "string") continue;
     const d = item.d === "easy" || item.d === "medium" || item.d === "hard" ? item.d : null;
-    const s = item.s === "adaptive" || item.s === "practice" || item.s === "daily" ? item.s : "practice";
+    const s = item.s === "adaptive" || item.s === "practice" || item.s === "daily" || item.s === "test" ? item.s : "practice";
     out.push({ q: item.q, c: item.c, d, at: item.at, s });
   }
   return out;

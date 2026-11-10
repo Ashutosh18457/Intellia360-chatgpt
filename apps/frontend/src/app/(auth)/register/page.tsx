@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import type { AuthUser } from "@intellia360/shared/types/auth";
 import { REGISTRABLE_ROLES, type RegistrableRole } from "@intellia360/shared/auth/roles";
+import { STUDENT_GRADE_OPTIONS } from "@intellia360/shared/content/grades";
 
 import "./signup.css";
 
@@ -223,6 +224,8 @@ export default function RegisterPage() {
   const { register, completeLogin } = useAuth();
 
   const [requestedRole, setRequestedRole] = useState<RegistrableRole>("STUDENT");
+  // A student's grade decides their whole dashboard; chosen here, changed later on Profile.
+  const [grade, setGrade] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -261,6 +264,10 @@ export default function RegisterPage() {
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       errors.email = ["Enter a valid email address"];
+    }
+
+    if (requestedRole === "STUDENT" && !grade) {
+      errors.grade = ["Choose the grade you are in"];
     }
 
     const failed = PASSWORD_RULES
@@ -302,6 +309,7 @@ export default function RegisterPage() {
         password,
         confirmPassword,
         requestedRole,
+        ...(requestedRole === "STUDENT" ? { grade } : {}),
         agreeToTerms,
       });
 
@@ -563,6 +571,41 @@ export default function RegisterPage() {
                   )}
                 </div>
               </div>
+
+              {requestedRole === "STUDENT" && (
+                <div className="register-field">
+                  <label htmlFor="reg-grade">Grade</label>
+                  <div className="register-input-wrap">
+                    <span className="register-input-icon">
+                      <RoleIcon role="STUDENT" />
+                    </span>
+                    <select
+                      id="reg-grade"
+                      className={`register-input${fieldError("grade") ? " has-error" : ""}`}
+                      aria-invalid={!!fieldError("grade")}
+                      aria-describedby={fieldError("grade") ? "reg-grade-error" : undefined}
+                      value={grade}
+                      onChange={(event) => setGrade(event.target.value)}
+                      required
+                    >
+                      <option value="" disabled>
+                        Select your grade
+                      </option>
+                      {STUDENT_GRADE_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {fieldError("grade") && (
+                    <span className="register-field-error" id="reg-grade-error">
+                      {fieldError("grade")}
+                    </span>
+                  )}
+                </div>
+              )}
 
               <div className="register-form-row">
                 <div className="register-field">
