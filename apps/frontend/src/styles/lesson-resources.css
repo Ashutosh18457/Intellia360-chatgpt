@@ -130,7 +130,7 @@
     gap: 8px;
     min-height: 44px;
     padding: 10px 14px;
-    color: #ffffff;
+    color: #150343;
     font: inherit;
     font-size: 14px;
     font-weight: 700;
@@ -172,7 +172,7 @@
     padding: 24px;
     text-align: center;
     background: linear-gradient(135deg, #eef2ff, #f8faff);
-    border-radius: 20px;
+    border-radius: 2px;
 }
 
 .lesson-architecture-loading-title {
