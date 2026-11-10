@@ -108,7 +108,7 @@ export default function IntelliaPlayPage() {
           scrolling="no"
           referrerPolicy="strict-origin-when-cross-origin"
         />
-      </section>
+      
       </section>
 
       <SiteFooter />
