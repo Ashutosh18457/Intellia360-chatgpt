@@ -348,12 +348,87 @@
 
 /* ---------- Sections ---------- */
 
+/* ---------- Sections - Updated Intellia360 Theme ---------- */
+
 .site-section {
+    position: relative;
     padding: 88px 0;
+    background:
+        radial-gradient(
+            circle at 8% 15%,
+            rgba(37, 99, 235, 0.055),
+            transparent 35%
+        ),
+        radial-gradient(
+            circle at 92% 85%,
+            rgba(98, 54, 232, 0.055),
+            transparent 35%
+        ),
+        #f5f8ff;
 }
 
+/* White sections */
+/* ---------- Sections - Unified Background Theme ---------- */
+
+.site-section {
+    position: relative;
+    padding: 88px 0;
+    background:
+        radial-gradient(
+            circle at 10% 15%,
+            rgba(59, 130, 246, 0.12),
+            transparent 35%
+        ),
+        radial-gradient(
+            circle at 90% 85%,
+            rgba(124, 58, 237, 0.12),
+            transparent 38%
+        ),
+        linear-gradient(
+            135deg,
+            #f1f5ff 0%,
+            #f4efff 50%,
+            #edf4ff 100%
+        );
+}
+
+/* No separate white background */
 .site-section.is-white {
-    background: #ffffff;
+    background:
+        radial-gradient(
+            circle at 10% 15%,
+            rgba(59, 130, 246, 0.12),
+            transparent 35%
+        ),
+        radial-gradient(
+            circle at 90% 85%,
+            rgba(124, 58, 237, 0.12),
+            transparent 38%
+        ),
+        linear-gradient(
+            135deg,
+            #f1f5ff 0%,
+            #f4efff 50%,
+            #edf4ff 100%
+        );
+}
+
+/* Section headings */
+.site-section-head h2,
+.site-split h2 {
+    color: #101828;
+}
+
+/* Highlighted heading text */
+.site-section-head h2 span,
+.site-split h2 span {
+    color: #6236e8;
+}
+
+/* Section descriptions */
+.site-section-head p,
+.site-split > div > p {
+    color: #526078;
 }
 
 /* INTELLIAPLAY FULL WIDTH GAMES */
@@ -1080,7 +1155,7 @@
   }
 }
 .site-hero {
-  background-image: url("/assets/images/intelliplay.png");
+  background-image: url("/assets/images/intellia-pricing-bg.png");
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
@@ -1332,4 +1407,57 @@
   background: rgba(4, 9, 48, 0.65);
   backdrop-filter: blur(2px);
   -webkit-backdrop-filter: blur(2px);
+}
+
+
+/* Prodigy-style Most Popular Ribbon */
+
+.pricing-card.is-featured {
+    position: relative;
+    overflow: visible;
+}
+
+.pricing-badge {
+    position: absolute;
+    top: 20px;
+    left: -39px;
+    right: auto;
+    z-index: 5;
+
+    width: 155px;
+    padding: 9px 0;
+
+    transform: rotate(-45deg);
+    transform-origin: center;
+
+    border-radius: 0;
+    background: linear-gradient(135deg, #ffb800, #ff8a00);
+    color: #ffffff;
+
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: .4px;
+    text-align: center;
+    text-transform: uppercase;
+
+    box-shadow: 0 5px 12px rgba(245, 158, 11, .28);
+}
+
+/* Ribbon shine */
+.pricing-badge::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-top: 1px solid rgba(255,255,255,.5);
+    border-bottom: 1px solid rgba(255,255,255,.5);
+    pointer-events: none;
+}
+
+@media (max-width: 640px) {
+    .pricing-badge {
+        top: 18px;
+        left: -36px;
+        width: 140px;
+        font-size: 10px;
+    }
 }
