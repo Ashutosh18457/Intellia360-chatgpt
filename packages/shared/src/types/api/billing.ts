@@ -209,6 +209,16 @@ export interface AdminPriceBook {
   serverLocked: boolean;
 }
 
+/** GET /api/admin/billing/razorpay: what Razorpay says about the keys, read-only. */
+export interface AdminRazorpayCheck {
+  /** From the key id: rzp_live_… or rzp_test_…; null without keys. */
+  mode: "live" | "test" | null;
+  /** One-time payments (Razorpay Orders): proves the keys work. */
+  payments: { ok: boolean; message: string };
+  /** Auto-renew and the free trial (Razorpay Subscriptions, enabled per account and mode). */
+  subscriptions: { ok: boolean; message: string };
+}
+
 /** GET /api/admin/billing/plans */
 export interface AdminPlanRow extends PlanConfig {
   updatedAt: string | null;

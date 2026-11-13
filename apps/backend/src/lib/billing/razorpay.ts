@@ -22,6 +22,20 @@ export class RazorpayError extends Error {
   }
 }
 
+/**
+ * Razorpay's answer on the plans and subscriptions endpoints when the
+ * Subscriptions product isn't enabled for the account in this mode (Test and
+ * Live are enabled separately).
+ */
+export function isSubscriptionsDisabled(err: unknown): boolean {
+  return err instanceof RazorpayError && /requested URL was not found/i.test(err.message);
+}
+
+/** Razorpay's answer to an id it doesn't know, such as a plan made with other keys. */
+export function isUnknownId(err: unknown): boolean {
+  return err instanceof RazorpayError && /does not exist/i.test(err.message);
+}
+
 export class RazorpayNotConfiguredError extends Error {
   constructor() {
     super("Razorpay keys are not configured");
@@ -118,6 +132,8 @@ export interface RazorpayClient {
   fetchOrderPayments(id: string): Promise<RazorpayPayment[]>;
   fetchPayment(id: string): Promise<RazorpayPayment>;
   refundPayment(id: string, input: { amount?: number; notes?: Notes }): Promise<RazorpayRefund>;
+  /** Read the latest order or subscription: checks the keys and the product without changing anything. */
+  listRecent(entity: "orders" | "subscriptions"): Promise<{ count: number }>;
 }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -166,4 +182,5 @@ export const razorpay: RazorpayClient = {
     (await call<{ items: RazorpayPayment[] }>("GET", `/orders/${enc(id)}/payments`)).items ?? [],
   fetchPayment: (id) => call("GET", `/payments/${enc(id)}`),
   refundPayment: (id, input) => call("POST", `/payments/${enc(id)}/refund`, input),
+  listRecent: (entity) => call("GET", `/${entity}?count=1`),
 };

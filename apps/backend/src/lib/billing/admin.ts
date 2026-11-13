@@ -1,12 +1,13 @@
 /**
  * Administrator views and actions: the price book and sales switch, every
- * purchase (cancel, extend, change), complimentary grants and a manual sync
- * with Razorpay.
+ * purchase (cancel, extend, change), complimentary grants, a manual sync
+ * with Razorpay and a check of the Razorpay account.
  */
 import { isValidPlan, productForTier, type BillingProduct, type PlanTier } from "@intellia360/shared/billing/plans";
 import type {
   AdminGrantRow,
   AdminPriceBook,
+  AdminRazorpayCheck,
   AdminSubscriptionRow,
 } from "@intellia360/shared/types/api/billing";
 import { DAY_MS, razorpayKeys, serverLocksSales } from "./config";
@@ -16,6 +17,53 @@ import { FINAL_STATUSES, syncPurchase, toSubscriptionView } from "./subscription
 import { purchaseAccess, type SubscriptionRow } from "./access";
 import { cancelRecord, schedulePlanChange } from "./checkout";
 import { salesOpen } from "./state";
+import { isSubscriptionsDisabled, RazorpayError } from "./razorpay";
+
+/**
+ * Ask Razorpay whether purchases can start, without creating anything: the
+ * latest order proves the keys work, the latest subscription that the
+ * Subscriptions product is enabled for this account in this mode.
+ */
+export async function checkRazorpay(deps: BillingDeps): Promise<AdminRazorpayCheck> {
+  const keys = razorpayKeys();
+  if (!keys) {
+    const missing = { ok: false, message: "RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET are not set on the API server." };
+    return { mode: null, payments: missing, subscriptions: missing };
+  }
+  const mode = keys.keyId.startsWith("rzp_live_") ? "live" : "test";
+
+  const probe = async (entity: "orders" | "subscriptions") => {
+    try {
+      await deps.razorpay.listRecent(entity);
+      return null;
+    } catch (err) {
+      if (err instanceof RazorpayError) return err;
+      throw err;
+    }
+  };
+  const [orders, subscriptions] = await Promise.all([probe("orders"), probe("subscriptions")]);
+
+  const payments = !orders
+    ? { ok: true, message: "Razorpay accepts the keys. One-time payments (Pay once) can start." }
+    : orders.status === 401
+      ? { ok: false, message: `Razorpay rejected the keys (${orders.message}). Check RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET.` }
+      : { ok: false, message: `Razorpay answered: ${orders.message}` };
+
+  return {
+    mode,
+    payments,
+    subscriptions: !subscriptions
+      ? { ok: true, message: "Subscriptions are enabled. Auto-renew plans and the free trial can start." }
+      : isSubscriptionsDisabled(subscriptions)
+        ? {
+            ok: false,
+            message: `Subscriptions are not enabled on this Razorpay account in ${mode === "live" ? "Live" : "Test"} mode, so auto-renew plans and the free trial can't start (only Pay once works). Enable Subscriptions in the Razorpay Dashboard, or ask Razorpay support to activate it.`,
+          }
+        : subscriptions.status === 401
+          ? { ok: false, message: "Razorpay rejected the keys." }
+          : { ok: false, message: `Razorpay answered: ${subscriptions.message}` },
+  };
+}
 
 export async function adminPriceBook(db: BillingDb): Promise<AdminPriceBook> {
   const settings = await ensurePriceBook(db);

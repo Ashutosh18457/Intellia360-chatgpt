@@ -19,7 +19,7 @@ import {
 } from "./catalog";
 import { combineAccess, learnerAccess, membershipAccess, purchaseAccess, type SubscriptionRow } from "./access";
 import { readPlans, salesOpen, savePlans } from "./state";
-import { adminCancelPurchase, adminExtendPurchase, createGrantForAllLearners } from "./admin";
+import { adminCancelPurchase, adminExtendPurchase, checkRazorpay, createGrantForAllLearners } from "./admin";
 import { setSalesSwitch } from "./catalog";
 import { consumeAllowance, releaseAllowance } from "./quota";
 import { addInterval, subscriptionUpdate } from "./subscriptions";
@@ -89,6 +89,7 @@ function fakeRazorpay() {
       const p = rp.payments.get(id)!;
       return { id: `rfnd_${++n}`, payment_id: id, amount: p.amount, currency: p.currency, status: "processed", created_at: unix(NOW) };
     }),
+    listRecent: vi.fn(async (entity: "orders" | "subscriptions") => ({ count: entity === "orders" ? rp.orders.size : subs.size })),
   };
   return rp;
 }
@@ -404,6 +405,62 @@ describe("checkout", () => {
     // The same seat count reuses the Razorpay plan.
     await startCheckout(deps, payer, { ...request, learnerIds: ["kid1", "parent"] }).catch(() => undefined);
     expect(rp.createPlan).toHaveBeenCalledTimes(1);
+  });
+
+  it("replaces a saved plan Razorpay doesn't know, such as one made with Test mode keys", async () => {
+    const { deps, rp, fake, payer } = setup();
+    await startCheckout(deps, payer, { ...request, learnerIds: ["kid1"] });
+    const price = fake.table("planPrice").find((p) => p.razorpayPlans);
+    expect(price?.razorpayPlans).toEqual({ "1": "plan_1" });
+
+    // Live keys now: Razorpay has never heard of plan_1.
+    rp.createSubscription.mockImplementationOnce(async () => {
+      throw new RazorpayError("The id provided does not exist", 400, "BAD_REQUEST_ERROR");
+    });
+    fake.table("membershipSubscription").length = 0;
+    const session = await startCheckout(deps, payer, { ...request, learnerIds: ["kid1"] });
+    expect(session.kind).toBe("subscription");
+    expect(rp.createSubscription).toHaveBeenLastCalledWith(expect.objectContaining({ plan_id: rp.plans[1].id }));
+    expect(fake.table("planPrice").find((p) => p.id === price?.id)?.razorpayPlans).toEqual({ "1": rp.plans[1].id });
+    expect(fake.table("membershipSubscription")[0]).toMatchObject({ razorpayPlanId: rp.plans[1].id });
+  });
+
+  it("explains a Razorpay account without Subscriptions, and passes on Razorpay's other reasons", async () => {
+    const { deps, rp, payer } = setup();
+    rp.createPlan.mockRejectedValueOnce(new RazorpayError("The requested URL was not found on the server.", 400, "BAD_REQUEST_ERROR"));
+    await expect(startCheckout(deps, payer, request)).rejects.toMatchObject({ status: 503, message: expect.stringMatching(/Pay once/) });
+
+    rp.createSubscription.mockRejectedValueOnce(new RazorpayError("Authentication failed", 401, "BAD_REQUEST_ERROR"));
+    await expect(startCheckout(deps, payer, request)).rejects.toMatchObject({
+      status: 502,
+      message: expect.stringContaining("Razorpay: Authentication failed"),
+    });
+
+    // Pay once doesn't need Subscriptions.
+    const session = await startCheckout(deps, payer, { ...request, mode: "PASS" });
+    expect(session.kind).toBe("order");
+  });
+
+  it("checks the Razorpay account for administrators without creating anything", async () => {
+    const { deps, rp } = setup();
+    expect(await checkRazorpay(deps)).toMatchObject({ mode: "test", payments: { ok: true }, subscriptions: { ok: true } });
+
+    rp.listRecent.mockImplementation(async (entity: "orders" | "subscriptions") => {
+      if (entity === "subscriptions") throw new RazorpayError("The requested URL was not found on the server.", 400);
+      return { count: 0 };
+    });
+    process.env.RAZORPAY_KEY_ID = "rzp_live_key";
+    const check = await checkRazorpay(deps);
+    expect(check).toMatchObject({ mode: "live", payments: { ok: true }, subscriptions: { ok: false } });
+    expect(check.subscriptions.message).toMatch(/not enabled .* Live mode/);
+
+    rp.listRecent.mockRejectedValue(new RazorpayError("Authentication failed", 401));
+    expect((await checkRazorpay(deps)).payments).toMatchObject({ ok: false, message: expect.stringMatching(/rejected the keys/) });
+
+    delete process.env.RAZORPAY_KEY_ID;
+    expect(await checkRazorpay(deps)).toMatchObject({ mode: null, payments: { ok: false }, subscriptions: { ok: false } });
+    expect(rp.createPlan).not.toHaveBeenCalled();
+    expect(rp.createOrder).not.toHaveBeenCalled();
   });
 
   it("refuses wrong currencies, strangers, closed sales and a second auto-renew plan", async () => {

@@ -48,7 +48,7 @@ import {
   type PendingChange,
 } from "./subscriptions";
 import { verifyOrderSignature, verifySubscriptionSignature } from "./signatures";
-import { RazorpayError } from "./razorpay";
+import { isSubscriptionsDisabled, isUnknownId, RazorpayError } from "./razorpay";
 
 export interface Payer {
   userId: string;
@@ -173,10 +173,11 @@ export async function ensureRazorpayPlan(
   deps: BillingDeps,
   price: PriceRow,
   seats: number,
-  amountMinor: number
+  amountMinor: number,
+  replace = false
 ): Promise<string> {
   const known = (price.razorpayPlans ?? {}) as Record<string, string>;
-  if (known[String(seats)]) return known[String(seats)];
+  if (known[String(seats)] && !replace) return known[String(seats)];
 
   const plan = await deps.razorpay.createPlan({
     period: price.interval === "MONTHLY" ? "monthly" : "yearly",
@@ -197,6 +198,29 @@ export async function ensureRazorpayPlan(
   await deps.db.planPrice.update({ where: { id: price.id }, data: { razorpayPlans: merged } });
   price.razorpayPlans = merged;
   return plan.id;
+}
+
+/**
+ * Run `run` with the Razorpay plan for this price. A saved plan Razorpay
+ * doesn't know (made with Test mode keys before going live, or deleted) is
+ * replaced by a new one, once.
+ */
+async function withRazorpayPlan<T>(
+  deps: BillingDeps,
+  price: PriceRow,
+  seats: number,
+  amountMinor: number,
+  run: (planId: string) => Promise<T>
+): Promise<{ planId: string; result: T }> {
+  const planId = await ensureRazorpayPlan(deps, price, seats, amountMinor);
+  try {
+    return { planId, result: await run(planId) };
+  } catch (err) {
+    if (!isUnknownId(err)) throw err;
+    console.warn(`[billing] Razorpay doesn't know plan ${planId} (price ${price.id}, ${seats} seat(s)); making a new one`);
+    const fresh = await ensureRazorpayPlan(deps, price, seats, amountMinor, true);
+    return { planId: fresh, result: await run(fresh) };
+  }
 }
 
 function describe(
@@ -324,15 +348,16 @@ export async function startCheckout(deps: BillingDeps, payer: Payer, req: Checko
 
   try {
     if (req.mode === "AUTO_RENEW") {
-      const planId = await ensureRazorpayPlan(deps, price, ids.length, amountMinor);
-      const sub = await deps.razorpay.createSubscription({
-        plan_id: planId,
-        total_count: SUBSCRIPTION_TOTAL_COUNT[req.interval],
-        ...(trialEndsAt ? { start_at: Math.floor(trialEndsAt.getTime() / 1000) } : {}),
-        quantity: 1,
-        customer_notify: 1,
-        notes,
-      });
+      const { planId, result: sub } = await withRazorpayPlan(deps, price, ids.length, amountMinor, (plan_id) =>
+        deps.razorpay.createSubscription({
+          plan_id,
+          total_count: SUBSCRIPTION_TOTAL_COUNT[req.interval],
+          ...(trialEndsAt ? { start_at: Math.floor(trialEndsAt.getTime() / 1000) } : {}),
+          quantity: 1,
+          customer_notify: 1,
+          notes,
+        })
+      );
       const record = await deps.db.membershipSubscription.create({
         data: { ...base, gatewayId: sub.id, razorpayPlanId: planId },
       });
@@ -352,7 +377,13 @@ export async function startCheckout(deps: BillingDeps, payer: Payer, req: Checko
   } catch (err) {
     if (err instanceof RazorpayError) {
       console.error("[billing/checkout] Razorpay refused:", err.status, err.code, err.message);
-      throw new BillingError("The payment could not be started. Please try again.", 502);
+      if (isSubscriptionsDisabled(err)) {
+        throw new BillingError(
+          `Plans that renew automatically, and the free trial, can't be started yet. Choose "Pay once" to buy now.`,
+          503
+        );
+      }
+      throw new BillingError(`The payment could not be started (Razorpay: ${err.message}). Please try again.`, 502);
     }
     throw err;
   }
@@ -506,14 +537,11 @@ export async function schedulePlanChange(
     ids.length,
     "AUTO_RENEW"
   );
-  const planId = await ensureRazorpayPlan(deps, price, ids.length, amountMinor);
-
+  let planId: string;
   try {
-    await deps.razorpay.updateSubscription(record.gatewayId, {
-      plan_id: planId,
-      schedule_change_at: "cycle_end",
-      customer_notify: 1,
-    });
+    ({ planId } = await withRazorpayPlan(deps, price, ids.length, amountMinor, (plan_id) =>
+      deps.razorpay.updateSubscription(record.gatewayId, { plan_id, schedule_change_at: "cycle_end", customer_notify: 1 })
+    ));
   } catch (err) {
     if (err instanceof RazorpayError) {
       const upi = /upi|emandate|e-mandate/i.test(err.message);

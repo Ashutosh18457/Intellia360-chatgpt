@@ -75,6 +75,10 @@ the Key Id when a checkout starts.
 
 Don't create plans in the Dashboard. The API creates its own Razorpay plans from the price book.
 
+Test mode and Live mode are enabled separately: Subscriptions working in Test mode doesn't mean
+it is on in Live mode. After going live, `/admin/pricing` → **Check Razorpay** says whether
+it is.
+
 ## Step 3 — Turn on international cards (buyers outside India)
 
 You need this to sell in USD, GBP, EUR, AED, SGD, AUD or CAD.
@@ -294,6 +298,8 @@ If the payment screen says success but nothing is captured, the server still has
 | "Memberships are not on sale yet" / "Available soon" | Sales are closed | `/admin/pricing` → **Open sales** |
 | The admin switch is disabled ("BILLING_ENABLED=false keeps sales closed") | The emergency stop is set on the server | Remove `BILLING_ENABLED=false` from the env file, restart PM2 |
 | A learner sees "Start your membership to keep learning" | No trial, paid plan or complimentary access, and sales are open | They start a trial, or give access at `/admin/memberships` |
+| "Plans that renew automatically, and the free trial, can't be started yet" (Pay once works) | Subscriptions isn't enabled on the Razorpay account in this mode; `/admin/pricing` → **Check Razorpay** shows ✗ for auto-renew | Step 2, in Live mode; ask Razorpay Support if Subscriptions isn't in the menu |
+| "The payment could not be started (Razorpay: …)" | Razorpay refused the request; its reason is in the brackets | Fix what it names; **Check Razorpay** on `/admin/pricing` |
 | Payment window doesn't open | Frontend CSP not updated, or an ad blocker | Step 9.4 |
 | Webhook deliveries fail with `400 Invalid signature` | Webhook secret differs between Razorpay and the env file | Make them identical, restart |
 | Webhook deliveries fail with `503` | `RAZORPAY_WEBHOOK_SECRET` not set | Set it, restart |
