@@ -357,3 +357,347 @@
         padding: 20px;
     }
 }
+
+
+.pricing-plans {
+    position: relative;
+    isolation: isolate;
+    min-height: 650px;
+    padding: 65px 0 80px;
+
+    background-image: url("/assets/images/pricing-kids-bg.png") !important;
+    background-position: center center;
+    background-repeat: no-repeat;
+    background-size: cover;
+    background-color: #f2eeff;
+}
+
+/* Keep pricing cards visible */
+.pricing-card {
+    position: relative;
+    z-index: 1;
+    background: rgba(255, 255, 255, 0.96);
+}
+
+
+/* =====================================================
+   INTELLIA360 — PREMIUM KIDS PRICING GRID
+   Professional EdTech + Playful Visual Design
+   ===================================================== */
+
+/* Main pricing section background */
+.pricing-plans {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: 680px;
+    padding: 75px 0 90px;
+
+    background-color: #f3edff;
+    background-image:
+        linear-gradient(
+            180deg,
+            rgba(247, 243, 255, 0.10),
+            rgba(247, 243, 255, 0.18)
+        ),
+        url("/assets/images/intellia-pricing-bg.png");
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+}
+
+/* Subtle overlay for visual balance */
+.pricing-plans::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+
+    background:
+        radial-gradient(
+            circle at 8% 20%,
+            rgba(255, 195, 70, .10),
+            transparent 25%
+        ),
+        radial-gradient(
+            circle at 92% 75%,
+            rgba(101, 56, 216, .10),
+            transparent 28%
+        );
+}
+
+/* Pricing grid - Plus and Ultra */
+.pricing-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 430px));
+    justify-content: center;
+    align-items: stretch;
+    gap: 30px;
+    max-width: 1050px;
+    margin: 0 auto;
+}
+
+.pricing-grid--2 {
+    grid-template-columns: repeat(2, minmax(0, 430px));
+}
+
+/* Pricing cards */
+.pricing-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 32px 28px 28px;
+
+    border: 1px solid rgba(224, 215, 250, .95);
+    border-radius: 26px;
+
+    background: rgba(255, 255, 255, .96);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+
+    box-shadow:
+        0 15px 40px rgba(52, 35, 105, .10),
+        0 3px 8px rgba(52, 35, 105, .04);
+
+    transition:
+        transform .3s ease,
+        box-shadow .3s ease;
+}
+
+.pricing-card:hover {
+    transform: translateY(-7px);
+
+    box-shadow:
+        0 24px 50px rgba(52, 35, 105, .16);
+}
+
+/* Plus - Most popular */
+.pricing-card.is-featured {
+    border: 2px solid #7545e5;
+
+    box-shadow:
+        0 0 0 5px rgba(117, 69, 229, .08),
+        0 20px 45px rgba(117, 69, 229, .15);
+}
+
+/* Diagonal Most Popular ribbon */
+.pricing-badge {
+    position: absolute;
+    top: 22px;
+    left: -39px;
+    right: auto;
+    z-index: 5;
+
+    width: 155px;
+    padding: 9px 0;
+
+    transform: rotate(-45deg);
+    transform-origin: center;
+
+    border-radius: 0;
+    background: linear-gradient(
+        120deg,
+        #6538D8,
+        #2878EA
+    );
+
+    color: #fff;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: .4px;
+    text-align: center;
+    text-transform: uppercase;
+    white-space: nowrap;
+
+    box-shadow: 0 5px 14px rgba(101, 56, 216, .25);
+}
+
+/* Plan titles */
+.pricing-card h2 {
+    color: #29205F;
+    font-size: 27px;
+    font-weight: 900;
+    letter-spacing: -.5px;
+}
+
+.pricing-tagline {
+    min-height: 46px;
+    color: #60617D;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+/* Plus price */
+.pricing-card.is-featured .pricing-amount {
+    display: inline-flex;
+    align-items: baseline;
+    width: fit-content;
+
+    padding: 10px 16px;
+    border-radius: 15px;
+
+    background: linear-gradient(
+        120deg,
+        #FFF1C4,
+        #FFD978
+    );
+
+    color: #34215F;
+    font-size: 36px;
+    font-weight: 950;
+    letter-spacing: -1px;
+
+    box-shadow: 0 5px 15px rgba(245, 181, 55, .15);
+}
+
+/* Ultra price */
+.pricing-card:not(.is-featured) .pricing-amount {
+    display: inline-flex;
+    align-items: baseline;
+    width: fit-content;
+
+    padding: 10px 16px;
+    border-radius: 15px;
+
+    background: linear-gradient(
+        120deg,
+        #6538D8,
+        #2878EA
+    );
+
+    color: #fff;
+    font-size: 36px;
+    font-weight: 950;
+    letter-spacing: -1px;
+
+    box-shadow: 0 6px 17px rgba(101, 56, 216, .20);
+}
+
+.pricing-amount span {
+    margin-left: 5px;
+    color: inherit;
+    opacity: .85;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: normal;
+}
+
+.pricing-amount-note {
+    color: #74718C;
+    font-size: 13px;
+}
+
+/* Free trial label */
+.pricing-trial {
+    padding: 7px 13px;
+    border-radius: 30px;
+    background: #E5F8EE;
+    color: #087B49;
+    font-size: 12px;
+    font-weight: 850;
+}
+
+/* Feature list */
+.pricing-list {
+    gap: 13px;
+    margin: 22px 0 26px;
+
+    color: #42435E;
+    font-size: 14px;
+    line-height: 1.55;
+}
+
+.pricing-list li {
+    padding-left: 25px;
+}
+
+.pricing-list li::before {
+    color: #6C42D8;
+    font-size: 16px;
+}
+
+/* CTA buttons */
+.pricing-cta {
+    width: 100%;
+    min-height: 50px;
+    margin-top: auto;
+
+    border-radius: 13px;
+
+    background: linear-gradient(
+        110deg,
+        #6538D8,
+        #2878EA
+    );
+
+    color: #fff;
+    font-size: 14px;
+    font-weight: 850;
+
+    box-shadow: 0 7px 18px rgba(101, 56, 216, .20);
+    transition: all .25s ease;
+}
+
+.pricing-cta:hover:not(.is-disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(101, 56, 216, .30);
+}
+
+/* IntelliaPlay add-on */
+.pricing-addon {
+    margin-top: 40px;
+    border: 1px solid #DDD2FA;
+    border-radius: 25px;
+    background: rgba(255, 255, 255, .94);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 12px 35px rgba(52, 35, 105, .09);
+}
+
+/* Responsive tablet */
+@media (max-width: 1000px) {
+    .pricing-grid,
+    .pricing-grid--2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 22px;
+        padding: 0 20px;
+    }
+}
+
+/* Responsive mobile */
+@media (max-width: 640px) {
+    .pricing-plans {
+        min-height: auto;
+        padding: 48px 0 55px;
+        background-position: center;
+        background-size: auto 100%;
+    }
+
+    .pricing-grid,
+    .pricing-grid--2 {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 28px;
+        padding: 0 16px;
+    }
+
+    .pricing-card {
+        padding: 30px 22px 24px;
+    }
+
+    .pricing-tagline {
+        min-height: 0;
+    }
+
+    .pricing-card.is-featured .pricing-amount,
+    .pricing-card:not(.is-featured) .pricing-amount {
+        font-size: 31px;
+    }
+
+    .pricing-badge {
+        top: 19px;
+        left: -36px;
+        width: 140px;
+        font-size: 10px;
+    }
+}
