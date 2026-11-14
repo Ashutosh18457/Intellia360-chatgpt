@@ -33,7 +33,19 @@ import {
   toMinorUnits,
 } from "@intellia360/shared/billing/currencies";
 import { HOME_CURRENCY } from "@intellia360/shared/billing/countries";
-import type { AdminPlanRow, AdminPriceBook } from "@intellia360/shared/types/api/billing";
+import type { AdminPlanRow, AdminPriceBook, AdminRazorpayCheck } from "@intellia360/shared/types/api/billing";
+
+/** Ask Razorpay, read-only, whether one-time payments and subscriptions can start. */
+async function fetchRazorpayCheck(): Promise<{ data: AdminRazorpayCheck } | { error: string }> {
+  try {
+    const res = await apiFetch("/api/admin/billing/razorpay", { cache: "no-store" });
+    const json = await res.json().catch(() => null);
+    if (res.ok && json?.success && json.data) return { data: json.data as AdminRazorpayCheck };
+    return { error: json?.message ?? `Could not check Razorpay (${res.status}).` };
+  } catch {
+    return { error: "Could not reach the API." };
+  }
+}
 
 const cellKey = (tier: string, interval: string, currency: string) => `${tier}|${interval}|${currency}`;
 const PERMANENT = new Set([HOME_CURRENCY, FALLBACK_CURRENCY]);
@@ -74,6 +86,26 @@ export default function AdminPricingPage() {
   // Plan names and which plans are on sale, for the table headings.
   const [plans, setPlans] = useState<AdminPlanRow[]>([]);
   const [switching, setSwitching] = useState(false);
+  const [razorpay, setRazorpay] = useState<AdminRazorpayCheck | null>(null);
+  const [checking, setChecking] = useState(false);
+
+  const checkRazorpay = async () => {
+    setChecking(true);
+    const result = await fetchRazorpayCheck();
+    setChecking(false);
+    if ("data" in result) setRazorpay(result.data);
+    else setMessage({ ok: false, text: result.error });
+  };
+
+  // Checked once the keys are known to be set, so a missing Subscriptions
+  // product shows up before anyone tries to buy.
+  const keysSet = book?.gatewayConfigured ?? false;
+  useEffect(() => {
+    if (!keysSet) return;
+    void fetchRazorpayCheck().then((result) => {
+      if ("data" in result) setRazorpay(result.data);
+    });
+  }, [keysSet]);
 
   useEffect(() => {
     apiFetch("/api/admin/billing/plans", { cache: "no-store" })
@@ -265,11 +297,31 @@ export default function AdminPricingPage() {
                     ? "Learners need a membership (free trial, paid plan or complimentary access) to use the student portal."
                     : "Nobody can buy, and every learner has full access. Open sales when prices and plans are ready."}
               </p>
-              <div className="flex flex-wrap gap-2 pt-1 text-xs font-bold">
+              <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-bold">
                 <span className={`rounded-full px-3 py-1 ${book.gatewayConfigured ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
                   {book.gatewayConfigured ? "Razorpay keys configured" : "Razorpay keys missing"}
                 </span>
+                {razorpay?.mode && (
+                  <span className={`rounded-full px-3 py-1 ${razorpay.mode === "live" ? "bg-indigo-100 text-indigo-700" : "bg-amber-100 text-amber-700"}`}>
+                    {razorpay.mode === "live" ? "Live mode" : "Test mode — no real money"}
+                  </span>
+                )}
+                <button type="button" className="text-indigo-600 hover:underline" disabled={checking} onClick={() => void checkRazorpay()}>
+                  {checking ? "Checking…" : "Check Razorpay"}
+                </button>
               </div>
+              {razorpay && (
+                <ul className="space-y-1 pt-1 text-xs max-w-xl">
+                  {[
+                    { label: "Pay once", ...razorpay.payments },
+                    { label: "Auto-renew and free trial", ...razorpay.subscriptions },
+                  ].map((row) => (
+                    <li key={row.label} className={row.ok ? "text-green-700" : "text-red-700"}>
+                      <span className="font-bold">{row.ok ? "✓" : "✗"} {row.label}:</span> {row.message}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
             <button
               type="button"
