@@ -30,7 +30,7 @@ export default function SiteFooter() {
 
           <Link href="/" className="footer-main-logo">
             <Image
-              src="/assets/logo/intellia360-log.png"
+              src="/assets/logo/intellia360-logo.png"
               alt="Intellia360"
               width={145}
               height={80}

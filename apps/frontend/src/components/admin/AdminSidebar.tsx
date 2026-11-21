@@ -85,7 +85,7 @@ export default function AdminSidebar({ isOpen, isCollapsed, onClose }: AdminSide
         <div className="admin-sidebar-brand">
           <Link href="/admin/dashboard" className="admin-sidebar-brand-link" onClick={onClose}>
             <Image
-              src="/assets/logo/intellia360-log.png"
+              src="/assets/logo/intellia360-logo.png"
               alt="Intellia360"
               width={140}
               height={40}

@@ -342,7 +342,7 @@ export function buildAdaptiveQuiz(state: LearnerState, quizId: string, seed: str
   };
 
   const title =
-    plan.kind === "diagnostic" ? "Placement quiz" : focusLabel ? `${focusLabel} — Smart practice` : "Smart practice";
+    plan.kind === "diagnostic" ? "Quick quiz" : focusLabel ? `${focusLabel} — Smart practice` : "Smart practice";
 
   return {
     plan,

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useStudentContext } from "@/context/StudentContext";
 import "./notification.css";
 import { apiFetch } from "@/lib/api";
@@ -84,6 +85,14 @@ export default function StudentNotificationsPage() {
   }, [notifications, activeTab]);
 
   // Actions
+  const router = useRouter();
+
+  /** Opening a notification marks it read and goes where it points, on every tab. */
+  const openNotification = (item: { id: string; actionUrl?: string }) => {
+    void handleMarkAsRead(item.id);
+    if (item.actionUrl) router.push(item.actionUrl);
+  };
+
   const handleMarkAsRead = async (id: string) => {
     const target = notifications.find((n) => n.id === id);
     if (target && target.isRead) return;
@@ -419,7 +428,16 @@ export default function StudentNotificationsPage() {
               <div
                 key={item.id}
                 className={`sn-card sn-type-${item.type} ${!item.isRead ? "unread" : ""}`}
-                onClick={() => handleMarkAsRead(item.id)}
+                role={item.actionUrl ? "link" : undefined}
+                tabIndex={0}
+                onClick={() => openNotification(item)}
+                onKeyDown={(event) => {
+                  if (event.target !== event.currentTarget) return;
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    openNotification(item);
+                  }
+                }}
               >
                 {/* Category Icon */}
                 <div

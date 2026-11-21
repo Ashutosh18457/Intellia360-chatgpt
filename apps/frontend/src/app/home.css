@@ -9895,6 +9895,12 @@
    CENTER NODES
 ============================================================ */
 
+/* The dots sat on the centre line, where the taller cards cover it, so the
+   1–5 landed on the card text. Each card already shows its number (01–05). */
+.home-page .learning-journey .journey-node {
+    display: none;
+}
+
 .home-page .journey-node {
     position: absolute;
     left: 50%;

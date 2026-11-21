@@ -8,7 +8,7 @@ import { relativeTime } from "./format";
 import styles from "./AdaptiveDashboard.module.css";
 
 const KIND: Record<QuizHistoryKind, { icon: typeof Sparkles; className: string; text: string }> = {
-  placement: { icon: Compass, className: styles.iconViolet, text: "Placement" },
+  placement: { icon: Compass, className: styles.iconViolet, text: "Quick quiz" },
   smart: { icon: Sparkles, className: styles.iconBlue, text: "Smart practice" },
   topic: { icon: Target, className: styles.iconOrange, text: "Topic practice" },
   practice: { icon: PencilLine, className: styles.iconAmber, text: "Lesson practice" },

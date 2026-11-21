@@ -21,7 +21,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json<AuthResponse>(
         {
           success: false,
-          message: "Validation failed",
+          // The first rule that failed ("Password must contain at least one
+          // number"), so the form can say what to change.
+          message: result.error.issues[0]?.message ?? "Validation failed",
           errors: result.error.flatten().fieldErrors as Record<string, string[]>,
         },
         { status: 422 }

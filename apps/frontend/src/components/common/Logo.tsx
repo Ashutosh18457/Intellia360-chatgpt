@@ -32,7 +32,7 @@ export default function Logo() {
         }}
       >
         <Image
-          src="/assets/logo/intellia360-log.png"
+          src="/assets/logo/intellia360-logo.png"
           alt="Intellia360 Logo"
           width={150}
           height={100}

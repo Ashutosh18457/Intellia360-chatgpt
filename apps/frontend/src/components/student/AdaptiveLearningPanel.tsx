@@ -227,8 +227,8 @@ export default function AdaptiveLearningPanel() {
           {data.status === "insufficient-data" && (
             <div className={styles.notice}>
               <strong>Let&apos;s find your starting point.</strong> We need a few quiz answers before we
-              can personalise your path ({summary.totalResponses} so far). A 5-question placement quiz is
-              all it takes.
+              can personalise your path ({summary.totalResponses} so far). A 5-question quiz is all it
+              takes.
             </div>
           )}
 

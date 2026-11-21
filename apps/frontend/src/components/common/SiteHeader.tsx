@@ -9,7 +9,7 @@
  * place to change it. The desktop bar keeps the original home-page markup and
  * class names, so home.css still styles it; site-chrome.css (loaded after it)
  * adds what the bar was missing: one visual weight for every item, the
- * current-page state, the search and cart popovers, and the mobile menu.
+ * current-page state, the search popover, and the mobile menu.
  *
  * The wrapper carries `home-page` purely as a scope hook: nearly every header
  * rule in home.css is written as `.home-page .header-…`. `.site-chrome` then
@@ -25,12 +25,12 @@ import "@/styles/site-chrome.css";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { dashboardFor } from "@intellia360/shared/auth/roles";
 
 type DropdownKey = "math" | "schools";
-type PanelKey = DropdownKey | "search" | "cart" | "mobile";
+type PanelKey = DropdownKey | "search" | "mobile";
 
 interface NavItem {
   label: string;
@@ -109,6 +109,22 @@ export default function SiteHeader() {
   const togglePanel = (key: PanelKey) =>
     setOpen((prev) => (prev?.key === key && prev.path === pathname ? null : { key, path: pathname }));
   const closePanels = () => setOpen(null);
+
+  /**
+   * Close the menus and, for a section of the page already open (Book A Free
+   * Demo while on /schools), scroll to it: a link to the address already in the
+   * address bar would not move the page.
+   */
+  const followLink = (event: ReactMouseEvent<HTMLAnchorElement>, href: string) => {
+    closePanels();
+    const [path, hash] = href.split("#");
+    if (!hash || path.replace(/\/$/, "") !== window.location.pathname.replace(/\/$/, "")) return;
+    const target = document.getElementById(hash);
+    if (!target) return;
+    event.preventDefault();
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.history.replaceState(null, "", `#${hash}`);
+  };
 
   // Signed-in visitors get their dashboard instead of a Login button that the
   // proxy would only redirect.
@@ -212,7 +228,7 @@ export default function SiteHeader() {
               onClick={closePanels}
             >
               <Image
-                src="/assets/logo/intellia360-log.png"
+                src="/assets/logo/intellia360-logo.png"
                 alt="Intellia360"
                 width={220}
                 height={120}
@@ -399,7 +415,7 @@ export default function SiteHeader() {
                     <h4>ABOUT</h4>
 
                     {SCHOOL_LINKS.map((item) => (
-                      <Link key={item.href} href={item.href} onClick={closePanels}>
+                      <Link key={item.href} href={item.href} onClick={(event) => followLink(event, item.href)}>
                         {item.label}
                       </Link>
                     ))}
@@ -407,7 +423,7 @@ export default function SiteHeader() {
                     <Link
                       href="/schools#demo"
                       className="school-start-btn"
-                      onClick={closePanels}
+                      onClick={(event) => followLink(event, "/schools#demo")}
                     >
                       GET STARTED TODAY
                     </Link>
@@ -538,46 +554,6 @@ export default function SiteHeader() {
                 )}
               </div>
 
-              {/* CART */}
-
-              <div className="header-popover-anchor header-cart-anchor" data-panel="cart">
-                <button
-                  type="button"
-                  className="header-cart-btn"
-                  aria-label="Cart, 0 items"
-                  aria-expanded={openPanel === "cart"}
-                  aria-controls="site-cart-panel"
-                  onClick={() => togglePanel("cart")}
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 1.9-1.4L21 7H6" />
-                    <circle cx="10" cy="20" r="1.2" />
-                    <circle cx="18" cy="20" r="1.2" />
-                  </svg>
-
-                  <span className="cart-count" aria-hidden="true">
-                    0
-                  </span>
-                </button>
-
-                {openPanel === "cart" && (
-                  <div
-                    id="site-cart-panel"
-                    className="header-popover header-cart-panel"
-                    role="dialog"
-                    aria-label="Cart"
-                  >
-                    <p className="header-popover-title">Your cart is empty</p>
-                    <p className="header-popover-text">
-                      Choose a grade to explore the Intellia360 Mathematics program.
-                    </p>
-                    <Link href="/courses" className="header-popover-cta" onClick={closePanels}>
-                      Browse courses →
-                    </Link>
-                  </div>
-                )}
-              </div>
-
               {/* LOGIN / DASHBOARD */}
 
               {account ? (
@@ -674,7 +650,12 @@ export default function SiteHeader() {
               onToggle={() => setMobileGroup((group) => (group === "schools" ? null : "schools"))}
             >
               {SCHOOL_LINKS.map((item) => (
-                <Link key={item.href} href={item.href} className="header-mobile-sublink is-wide" onClick={closePanels}>
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="header-mobile-sublink is-wide"
+                  onClick={(event) => followLink(event, item.href)}
+                >
                   {item.label}
                 </Link>
               ))}

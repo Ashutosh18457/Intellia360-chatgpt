@@ -421,6 +421,83 @@ function ExperienceVideoRow({
 }
 
 /* ============================================================
+   LEARNING QUEST PREVIEW (the "Learn by Exploring" cards)
+   - Plays muted on its own where the browser allows autoplay
+   - Battery and data savers block autoplay: a click starts it
+   - Once playing, a click turns the sound on or off
+============================================================ */
+
+function QuestPreviewVideo({
+  title,
+  src,
+  number,
+  xp,
+}: {
+  title: string;
+  src: string;
+  number: string;
+  xp: string;
+}) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [soundOn, setSoundOn] = useState(false);
+
+  const toggle = async () => {
+    const video = videoRef.current;
+    if (!video) return;
+    try {
+      if (video.paused) {
+        await video.play();
+      } else {
+        video.muted = !video.muted;
+        if (!video.muted) video.volume = 1;
+      }
+    } catch (error) {
+      console.error("[Quest preview] Unable to play:", error);
+    }
+  };
+
+  const label = !playing ? "Play" : soundOn ? "Mute" : "Turn on sound";
+
+  return (
+    <div
+      className="experience-compact-video-wrap"
+      role="button"
+      tabIndex={0}
+      aria-label={`${title} learning preview. ${label}`}
+      onClick={() => void toggle()}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          void toggle();
+        }
+      }}
+      style={{ cursor: "pointer" }}
+    >
+      <video
+        ref={videoRef}
+        className="experience-compact-video"
+        autoPlay
+        loop
+        muted
+        playsInline
+        preload="metadata"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onVolumeChange={(event) => setSoundOn(!event.currentTarget.muted)}
+      >
+        <source src={src} type="video/mp4" />
+      </video>
+      <span className="experience-compact-number">{number}</span>
+      <span className="experience-compact-xp">{xp}</span>
+      <span className="experience-compact-play" aria-hidden="true" title={label}>
+        {!playing ? "▶" : soundOn ? "🔊" : "🔇"}
+      </span>
+    </div>
+  );
+}
+
+/* ============================================================
    INTELLIAPLAY
    Same six modes as the /intelliaplay page, summarised here.
 ============================================================ */
@@ -856,7 +933,7 @@ export default function HomePage() {
 
 
                     <Link
-                      href="/login"
+                      href={/^\d+$/.test(course.grade) ? `/login?grade=grade${course.grade}` : "/login"}
                       className="course-button"
                     >
                       Start Learning →
@@ -1102,22 +1179,7 @@ export default function HomePage() {
               },
             ].map((item) => (
               <article className="experience-compact-card" key={item.number}>
-                <div className="experience-compact-video-wrap">
-                  <video
-                    className="experience-compact-video"
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
-                    preload="auto"
-                    aria-label={`${item.title} learning preview`}
-                  >
-                    <source src={item.video} type="video/mp4" />
-                  </video>
-                  <span className="experience-compact-number">{item.number}</span>
-                  <span className="experience-compact-xp">{item.xp}</span>
-                  <span className="experience-compact-play" aria-hidden="true">▶</span>
-                </div>
+                <QuestPreviewVideo title={item.title} src={item.video} number={item.number} xp={item.xp} />
 
                 <div className="experience-compact-copy">
                   <span className="experience-compact-label">{item.label}</span>

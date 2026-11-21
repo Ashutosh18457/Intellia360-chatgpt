@@ -145,10 +145,12 @@ export default function StickyBottomContainer() {
         }),
       });
 
-      const data: AITutorResponse = await response.json();
+      const data: AITutorResponse = await response.json().catch(() => ({}));
 
-      if (!response.ok || !data.answer) {
-        throw new Error("AI Tutor response unavailable");
+      // The server explains its own failures ("helping lots of students right
+      // now", a question that's too long); only a missing answer is generic.
+      if (!data.answer) {
+        throw new Error(`AI Tutor response unavailable (${response.status})`);
       }
 
       setMessages((prev) => [
@@ -399,6 +401,35 @@ export default function StickyBottomContainer() {
               INPUT
           ================================================== */}
           <footer className="ai-chat-footer">
+
+            {/* Starter questions, until the student has asked something. */}
+            {messages.length === 1 && !isTyping && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
+                {[
+                  "Explain this lesson simply",
+                  "Give me a practice question",
+                  "Show me a worked example",
+                ].map((question) => (
+                  <button
+                    key={question}
+                    type="button"
+                    onClick={() => void handleSend(question)}
+                    style={{
+                      padding: "6px 12px",
+                      borderRadius: 999,
+                      border: "1px solid rgba(255, 255, 255, 0.35)",
+                      background: "rgba(255, 255, 255, 0.12)",
+                      color: "#e0e7ff",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {question}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <div className="ai-input-container">
 

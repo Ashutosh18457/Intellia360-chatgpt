@@ -6,12 +6,8 @@ interface StreakBadgeProps {
 }
 
 export default function StreakBadge({ streakDays = 1 }: StreakBadgeProps) {
-  const handleClick = () => {
-    alert(`You are on a ${streakDays} day streak! Keep it up!`);
-  };
-
   return (
-    <div className="stat-badge streak-badge" onClick={handleClick} style={{cursor: "pointer"}}>
+    <div className="stat-badge streak-badge" title={`${streakDays}-day learning streak`}>
       <span className="badge-icon">🔥</span>
       <div className="badge-content">
         <span className="badge-value">{streakDays}</span>

@@ -150,7 +150,7 @@ describe("quiz history and activity", () => {
   const lessonTitle = (id: string) => (id === "meaning-of-fractions" ? "Meaning of fractions" : null);
 
   it.each([
-    ["adaptive", null, "placement", "Placement quiz"],
+    ["adaptive", null, "placement", "Quick quiz"],
     ["adaptive", "fractions", "smart", "Smart practice · Fractions"],
     ["adaptive-number-sense", "number-sense", "topic", "Number sense practice"],
     ["practice-meaning-of-fractions", null, "practice", "Meaning of fractions practice"],

@@ -153,7 +153,7 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
       id: "diagnostic",
       type: "diagnostic",
       priority: 100,
-      title: "Take a quick placement quiz",
+      title: "Take a quick quiz",
       reason:
         totalEvidence === 0
           ? "We haven't seen any of your quiz answers yet. This short mixed quiz shows us where to start."
@@ -162,7 +162,7 @@ export function buildRecommendations(input: RecommendationInput): Recommendation
       skillLabel: null,
       lesson: null,
       difficulty: "medium",
-      actions: [{ label: "Start placement quiz", href: ADAPTIVE_QUIZ_HREF, kind: "quiz" }],
+      actions: [{ label: "Start quiz", href: ADAPTIVE_QUIZ_HREF, kind: "quiz" }],
     });
   }
 

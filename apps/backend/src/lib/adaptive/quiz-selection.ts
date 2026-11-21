@@ -174,7 +174,7 @@ export function planAutoQuiz(skills: SkillState[], config: AdaptiveConfig = ADAP
       targetLevel: levels.reduce((a, v) => a + v, 0) / Math.max(1, levels.length),
       slots: levels.map((level) => ({ skill: null, level })),
       preferSkills: unassessed,
-      reason: "A placement quiz: a mix of topics from easy to hard, so we can see where to start.",
+      reason: "A quick quiz: a mix of topics from easy to hard, so we can see where to start.",
     };
   }
 

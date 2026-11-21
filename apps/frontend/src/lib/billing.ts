@@ -177,7 +177,7 @@ export async function openRazorpayCheckout(session: CheckoutSession): Promise<Ra
       key: session.keyId,
       name: session.name,
       description: session.description,
-      image: "/assets/logo/intellia360-log.png",
+      image: "/assets/logo/intellia360-logo.png",
       ...(session.kind === "subscription"
         ? { subscription_id: session.subscriptionId }
         : { order_id: session.orderId, amount: session.amountMinor, currency: session.currency }),

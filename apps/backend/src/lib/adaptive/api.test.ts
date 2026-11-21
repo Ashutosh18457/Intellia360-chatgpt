@@ -268,7 +268,7 @@ describe("adaptive quiz, end to end", () => {
 
     const progress = (await (await progressGET(req("/api/student/adaptive-learning/progress?days=7"))).json()).data;
     expect(progress.quizzes).toHaveLength(1);
-    expect(progress.quizzes[0]).toMatchObject({ kind: "placement", title: "Placement quiz", correct: 4, total: 5 });
+    expect(progress.quizzes[0]).toMatchObject({ kind: "placement", title: "Quick quiz", correct: 4, total: 5 });
     expect(progress.quizzes[0].mastery.length).toBeGreaterThan(0);
     expect(progress.totals).toEqual({ answered: 5, correct: 4, quizzes: 1, activeDays: 1 });
     expect(progress.mistakes.map((m: { questionId: string }) => m.questionId)).toEqual([quiz.questions[0].id]);
@@ -338,15 +338,18 @@ describe("daily quiz", () => {
 describe("compatibility with the frontend that is live today", () => {
   beforeEach(() => signIn(STUDENT));
 
-  it("a practice submit without a session behaves exactly as before", async () => {
+  it("a practice submit without a session behaves as before, now with an answer review", async () => {
     const res = await submitPOST(
       req("/api/student/quiz/submit", { quizId: "practice-1", lessonId: "mixed-practice", answers: {} })
     );
     expect(res.status).toBe(201);
     const body = await res.json();
+    // `review` is new and optional: the quiz screen shows it when it is there.
     expect(Object.keys(body.data).sort()).toEqual(
-      ["correctAnswers", "lessonId", "quizId", "scorePercent", "totalQuestions", "xpEarned"]
+      ["correctAnswers", "lessonId", "quizId", "review", "scorePercent", "totalQuestions", "xpEarned"]
     );
+    expect(body.data.review).toHaveLength(body.data.totalQuestions);
+    expect(body.data.review[0]).toMatchObject({ isCorrect: false, correctOptionId: expect.any(String) });
     expect(fake.table("quizAttempt")).toHaveLength(1);
   });
 

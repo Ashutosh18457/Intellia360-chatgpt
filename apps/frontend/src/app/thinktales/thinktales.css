@@ -987,6 +987,13 @@
     color: #ffffff;
 }
 
+.story-launch-btn.is-soon,
+.story-launch-btn.is-soon:hover {
+    background: #f1f5f9;
+    color: #64748b;
+    cursor: default;
+}
+
 .empty-stories-state {
     text-align: center;
     padding: 60px 20px;

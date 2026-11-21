@@ -166,11 +166,6 @@ export default function Sidebar() {
       href: "/student/intelliaplay",
     },
     {
-      label: "Notifications",
-      icon: "notifications",
-      href: "/student/notifications",
-    },
-    {
       label: "Membership",
       icon: "membership",
       href: "/student/membership",
@@ -293,10 +288,6 @@ export default function Sidebar() {
                     <span className="student-sidebar-nav-label">
                       {item.label}
                     </span>
-                  )}
-
-                  {item.label === "Notifications" && !collapsed && (
-                    <span className="student-sidebar-badge">NEW</span>
                   )}
 
                   {item.label === "IntelliaPlay" && playLocked && !collapsed && (

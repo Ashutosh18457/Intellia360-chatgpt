@@ -54,14 +54,14 @@ export async function checkRazorpay(deps: BillingDeps): Promise<AdminRazorpayChe
     payments,
     subscriptions: !subscriptions
       ? { ok: true, message: "Subscriptions are enabled. Auto-renew plans and the free trial can start." }
-      : isSubscriptionsDisabled(subscriptions)
+      : orders?.status === 401 && subscriptions.status === 401
+        ? { ok: false, message: "Razorpay rejected the keys." }
+        : isSubscriptionsDisabled(subscriptions)
         ? {
             ok: false,
             message: `Subscriptions are not enabled on this Razorpay account in ${mode === "live" ? "Live" : "Test"} mode, so auto-renew plans and the free trial can't start (only Pay once works). Enable Subscriptions in the Razorpay Dashboard, or ask Razorpay support to activate it.`,
           }
-        : subscriptions.status === 401
-          ? { ok: false, message: "Razorpay rejected the keys." }
-          : { ok: false, message: `Razorpay answered: ${subscriptions.message}` },
+        : { ok: false, message: `Razorpay answered: ${subscriptions.message}` },
   };
 }
 

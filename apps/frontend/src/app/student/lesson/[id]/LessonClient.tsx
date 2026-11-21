@@ -398,7 +398,7 @@ function LessonEduNotesModule({
 function StudentLessonContent() {
   const params = useRouteParams<"id">("/student/lesson/:id");
   const searchParams = useSearchParams();
-  const { currentGrade, gradeReady } = useStudent();
+  const { currentGrade, gradeReady, completeActivity } = useStudent();
   const lessonViewerRef = useRef<HTMLDivElement>(null);
 
   const lessonId = Array.isArray(params.id)
@@ -512,6 +512,25 @@ function StudentLessonContent() {
 
     return () => controller.abort();
   }, [lessonId, grade, requestKey]);
+
+  // Opening a module that has content counts as doing that activity, as the
+  // dashboard's cards do; the lesson test records practice when handed in.
+  // Without this a lesson studied from the chapter list was never ticked.
+  const loaded = result?.key === requestKey ? result.data : null;
+  const openedActivity = !loaded
+    ? null
+    : activeModule === "lesson"
+      ? loaded.architectureUrl ? "architecture" : null
+      : activeModule === "video"
+        ? loaded.video.videos.length > 0 || loaded.video.embedUrl ? "video" : null
+        : activeModule === "edunotes"
+          ? loaded.eduNotes.available ? "edunotes" : null
+          : null;
+
+  useEffect(() => {
+    // The server decides the reward; the header takes its totals.
+    if (lessonId && openedActivity) completeActivity(lessonId, openedActivity, 0, 0);
+  }, [lessonId, openedActivity, completeActivity]);
 
 
   /*

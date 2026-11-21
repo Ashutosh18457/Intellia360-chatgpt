@@ -6,12 +6,8 @@ interface GemsBadgeProps {
 }
 
 export default function GemsBadge({ learningGems = 0 }: GemsBadgeProps) {
-  const handleClick = () => {
-    alert(`You have earned ${learningGems} Learning Gems!`);
-  };
-
   return (
-    <div className="stat-badge gems-badge" onClick={handleClick} style={{cursor: "pointer"}}>
+    <div className="stat-badge gems-badge" title={`${learningGems} Learning Gems`}>
       <span className="badge-icon">💎</span>
       <div className="badge-content">
         <span className="badge-value">{learningGems}</span>

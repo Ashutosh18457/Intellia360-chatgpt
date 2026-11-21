@@ -1,19 +1,27 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useStudentContext } from "@/context/StudentContext";
+import { apiFetch } from "@/lib/api";
 import "./rewards.css";
 
+/** GET /api/student/missions/rewards: the server counts progress and pays claims. */
 type Mission = {
   id: string;
   title: string;
   description: string;
-  icon: string;
-  reward: string;
-  current: number;
+  xp: number;
   target: number;
-  tone: "purple" | "orange" | "blue";
+  progress: number;
+  claimed: boolean;
+  resetsAt: string;
+};
+
+const MISSION_LOOK: Record<string, { icon: string; tone: "purple" | "orange" | "blue" }> = {
+  "mission-lesson": { icon: "LR", tone: "purple" },
+  "mission-streak": { icon: "SF", tone: "orange" },
+  "mission-practice": { icon: "PP", tone: "blue" },
 };
 
 type BadgeDefinition = {
@@ -123,13 +131,28 @@ export default function StudentRewardsPage() {
     xpPoints,
     learningGems,
     streakDays,
-    completedLessons,
-    completedActivities,
     unlockedBadges,
+    refreshProfile,
   } = useStudentContext();
 
   const [activeTab, setActiveTab] = useState<"all" | "badges" | "shop">("all");
   const [ownedItems, setOwnedItems] = useState<string[]>([]);
+  const [missions, setMissions] = useState<Mission[] | null>(null);
+  const [claiming, setClaiming] = useState<string | null>(null);
+  const [missionMsg, setMissionMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    apiFetch("/api/student/missions/rewards", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((json) => {
+        if (live && json?.success && Array.isArray(json.data)) setMissions(json.data as Mission[]);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const level = Math.max(1, Math.floor(xpPoints / 500) + 1);
   const levelStartXp = (level - 1) * 500;
@@ -141,50 +164,32 @@ export default function StudentRewardsPage() {
     100
   );
 
-  const missions = useMemo<Mission[]>(
-    () => [
-      {
-        id: "mission-lesson",
-        title: "Lesson Runner",
-        description: "Complete 2 learning activities today.",
-        icon: "LR",
-        reward: "+60 XP",
-        current: Math.min(completedLessons.length, 2),
-        target: 2,
-        tone: "purple",
-      },
-      {
-        id: "mission-streak",
-        title: "Keep the Flame",
-        description: "Reach a 7-day learning streak.",
-        icon: "SF",
-        reward: "+100 XP",
-        current: Math.min(streakDays, 7),
-        target: 7,
-        tone: "orange",
-      },
-      {
-        id: "mission-practice",
-        title: "Practice Pilot",
-        description: "Finish 5 tracked activities.",
-        icon: "PP",
-        reward: "+80 XP",
-        current: Math.min(completedActivities.length, 5),
-        target: 5,
-        tone: "blue",
-      },
-    ],
-    [completedLessons, completedActivities, streakDays]
-  );
-
   const unlockedSet = new Set(unlockedBadges);
   const earnedBadges = BADGES.filter((badge) => unlockedSet.has(badge.id));
   const lockedBadges = BADGES.filter((badge) => !unlockedSet.has(badge.id));
 
-  const handleClaimPreview = (missionId: string) => {
-    const mission = missions.find((item) => item.id === missionId);
-    if (!mission || mission.current < mission.target) return;
-    // This page stays frontend-only until the rewards API is connected.
+  const claim = async (mission: Mission) => {
+    setClaiming(mission.id);
+    setMissionMsg(null);
+    try {
+      const res = await apiFetch("/api/student/missions/rewards", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ missionId: mission.id }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success) {
+        setMissions((list) => list?.map((m) => (m.id === mission.id ? { ...m, claimed: true } : m)) ?? null);
+        setMissionMsg({ ok: true, text: `${mission.title} claimed: +${mission.xp} XP added.` });
+        await refreshProfile();
+      } else {
+        setMissionMsg({ ok: false, text: json?.message ?? "The reward couldn't be claimed. Please try again." });
+      }
+    } catch {
+      setMissionMsg({ ok: false, text: "The reward couldn't be claimed. Check your connection and try again." });
+    } finally {
+      setClaiming(null);
+    }
   };
 
   const handleBuy = (item: ShopItem) => {
@@ -326,23 +331,29 @@ export default function StudentRewardsPage() {
               <span className="section-meta">Complete missions to accelerate XP</span>
             </div>
 
+            {missionMsg && (
+              <p role="status" className="section-meta" style={{ color: missionMsg.ok ? "#047857" : "#b91c1c", fontWeight: 700 }}>
+                {missionMsg.text}
+              </p>
+            )}
+
+            {!missions && <p className="section-meta">Loading your missions…</p>}
+
             <div className="mission-grid">
-              {missions.map((mission) => {
-                const percent = clamp(
-                  Math.round((mission.current / mission.target) * 100),
-                  0,
-                  100
-                );
-                const complete = mission.current >= mission.target;
+              {missions?.map((mission) => {
+                const look = MISSION_LOOK[mission.id] ?? { icon: "M", tone: "purple" as const };
+                const percent = clamp(Math.round((mission.progress / mission.target) * 100), 0, 100);
+                const complete = mission.progress >= mission.target;
+                const ready = complete && !mission.claimed;
 
                 return (
                   <article
                     key={mission.id}
-                    className={`mission-card mission-${mission.tone}`}
+                    className={`mission-card mission-${look.tone}`}
                   >
                     <div className="mission-card-top">
-                      <div className="mission-icon">{mission.icon}</div>
-                      <span className="mission-reward">{mission.reward}</span>
+                      <div className="mission-icon">{look.icon}</div>
+                      <span className="mission-reward">+{mission.xp} XP</span>
                     </div>
                     <h3>{mission.title}</h3>
                     <p>{mission.description}</p>
@@ -352,18 +363,24 @@ export default function StudentRewardsPage() {
                       </div>
                       <div className="mission-progress-labels">
                         <span>
-                          {mission.current}/{mission.target} complete
+                          {mission.progress}/{mission.target} complete
                         </span>
                         <strong>{percent}%</strong>
                       </div>
                     </div>
                     <button
                       type="button"
-                      className={complete ? "mission-claim ready" : "mission-claim"}
-                      disabled={!complete}
-                      onClick={() => handleClaimPreview(mission.id)}
+                      className={ready ? "mission-claim ready" : "mission-claim"}
+                      disabled={!ready || claiming !== null}
+                      onClick={() => void claim(mission)}
                     >
-                      {complete ? "Ready to Claim" : "Keep Going"}
+                      {mission.claimed
+                        ? "Claimed ✓"
+                        : claiming === mission.id
+                          ? "Claiming…"
+                          : ready
+                            ? `Claim +${mission.xp} XP`
+                            : "Keep Going"}
                     </button>
                   </article>
                 );
@@ -546,7 +563,7 @@ export default function StudentRewardsPage() {
             <span className="section-kicker">Keep progressing</span>
             <h2>One more challenge?</h2>
             <p>
-              Jump back into your current topic and turn today's effort into
+              Jump back into your current topic and turn today&apos;s effort into
               more XP and Gems.
             </p>
             <div className="quick-reward-actions">

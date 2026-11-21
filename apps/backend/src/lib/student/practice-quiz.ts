@@ -21,6 +21,7 @@ import fs from "fs";
 import path from "path";
 import rawBank from "@/data/daily-questions.json";
 import type { DailyQuestion } from "@/lib/streak/questions";
+import type { QuizReviewItem } from "@intellia360/shared/types/api/adaptive-learning";
 import { findLessonTopic, isObject, text } from "@/lib/content/lesson-curriculum";
 
 const DATA_ROOT = path.join(process.cwd(), "src", "data", "grades");
@@ -101,7 +102,12 @@ function questionsFor(quizId: string, grade: string): DailyQuestion[] {
   const pool = bank.filter((q) => q.grade === grade || q.grade === "all");
   const source = pool.length >= QUESTIONS_PER_QUIZ ? pool : bank;
   // Seeded by quiz id + grade only — never the user — so grading can rebuild it.
-  return lcgShuffle(source, seedFrom(`${quizId}:${grade}`)).slice(0, QUESTIONS_PER_QUIZ);
+  const shuffled = lcgShuffle(source, seedFrom(`${quizId}:${grade}`));
+  // The lesson's own topic first ("practice-division-as-grouping" → division),
+  // when the bank has any, then the rest of the grade.
+  const lessonId = lessonIdFromQuizId(quizId) ?? "";
+  const onTopic = (q: DailyQuestion) => Boolean(q.topic) && lessonId.includes(q.topic);
+  return [...shuffled.filter(onTopic), ...shuffled.filter((q) => !onTopic(q))].slice(0, QUESTIONS_PER_QUIZ);
 }
 
 /* ── Curriculum lookup ───────────────────────────────────────────────────── */
@@ -233,6 +239,8 @@ export interface GradedQuiz {
   totalQuestions: number;
   correctAnswers: number;
   scorePercent: number;
+  /** Right or wrong, the right answer and why: shown after the quiz. */
+  review: QuizReviewItem[];
 }
 
 /**
@@ -247,11 +255,16 @@ export function gradeQuiz(
   const questions = questionsFor(quizId, grade);
   if (questions.length === 0) return null;
 
-  let correct = 0;
-  for (const q of questions) {
+  const review: QuizReviewItem[] = questions.map((q) => {
     const chosen = answers[q.id];
-    if (chosen && q.options.some((o) => o.id === chosen && o.isCorrect)) correct++;
-  }
+    return {
+      questionId: q.id,
+      isCorrect: Boolean(chosen) && q.options.some((o) => o.id === chosen && o.isCorrect),
+      correctOptionId: q.options.find((o) => o.isCorrect)?.id,
+      explanation: q.explanation || undefined,
+    };
+  });
+  const correct = review.filter((r) => r.isCorrect).length;
 
   return {
     quizId,
@@ -259,5 +272,6 @@ export function gradeQuiz(
     totalQuestions: questions.length,
     correctAnswers: correct,
     scorePercent: Math.round((correct / questions.length) * 100),
+    review,
   };
 }

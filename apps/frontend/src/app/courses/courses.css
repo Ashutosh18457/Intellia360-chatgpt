@@ -1260,22 +1260,25 @@
     margin-bottom: 52px;
 }
 
+/* The section sits on a darkened photo (here and on the home page, which
+   shares these rules once the stylesheets are combined): light text only. */
 .features-section .section-heading h2 {
-    color: #17365d;
+    color: #ffffff;
+    text-shadow: 0 2px 14px rgba(5, 20, 55, 0.45);
 }
 
 .features-section .section-heading h2 span {
-    color: #1688e8;
+    color: #60a5fa;
     background: none;
     -webkit-text-fill-color: initial;
 }
 
 .features-section .section-heading p {
-    color: #60758c;
+    color: rgba(255, 255, 255, 0.88);
 }
 
 .features-section .section-eyebrow {
-    color: #1688e8;
+    color: #bfdbfe;
 }
 
 .features-grid {
