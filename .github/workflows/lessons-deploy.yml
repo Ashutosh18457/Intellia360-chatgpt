@@ -1,11 +1,5 @@
 name: Lessons — build & deploy all to S3 + CloudFront
 
-# Runs manually or when any lesson-related config changes.
-# Each lesson repo is cloned, built with Vite, and uploaded to:
-#   s3://intellia360-lessons-prod/<repo-name>/
-# They are served from CloudFront at:
-#   https://d423jcr86hgq5.cloudfront.net/<repo-name>/
-
 on:
   workflow_dispatch:
     inputs:
@@ -27,7 +21,6 @@ jobs:
       CLOUDFRONT_DISTRIBUTION_ID: ${{ vars.LESSONS_CLOUDFRONT_DISTRIBUTION_ID }}
       GH_TOKEN: ${{ secrets.LESSONS_GITHUB_TOKEN }}
       ORG: Intellia-SG
-      # Repos to skip (the main app + non-lesson repos)
       SKIP_REPOS: "intellia360-final private-ai"
 
     steps:
@@ -55,7 +48,6 @@ jobs:
             exit 0
           fi
 
-          # Fetch all repos from the org (handles pagination)
           all_repos=""
           page=1
           while true; do
@@ -63,17 +55,16 @@ jobs:
               -H "Authorization: Bearer $GH_TOKEN" \
               -H "Accept: application/vnd.github+json" \
               "https://api.github.com/orgs/$ORG/repos?per_page=100&page=$page&sort=updated")
-            
+
             names=$(echo "$response" | jq -r '.[] | select(.language == "JavaScript") | .name')
             if [[ -z "$names" ]]; then break; fi
             all_repos="$all_repos $names"
-            
+
             count=$(echo "$response" | jq '. | length')
             if [[ "$count" -lt 100 ]]; then break; fi
-            ((page++))
+            page=$((page + 1))
           done
 
-          # Remove skipped repos
           filtered=""
           for repo in $all_repos; do
             skip=false
@@ -85,34 +76,30 @@ jobs:
             fi
           done
 
-          # Trim and output as space-separated list
           filtered=$(echo "$filtered" | xargs)
           echo "repos=$filtered" >> $GITHUB_OUTPUT
           echo "Found $(echo $filtered | wc -w) lesson repos to deploy"
 
       - name: Build & deploy each lesson
         run: |
-          set -euo pipefail
+          set -uo pipefail
 
           REPOS="${{ steps.repos.outputs.repos }}"
           FAILED=""
           DEPLOYED=0
-          TOTAL=$(echo $REPOS | wc -w)
-          CURRENT=0
+          TOTAL=$(echo $REPOS | wc -w | xargs)
 
           for repo in $REPOS; do
-            ((CURRENT++)) || true
+            CURRENT=$((DEPLOYED + ${#FAILED} + 1))
             echo ""
             echo "================================================"
-            echo "▶ [$CURRENT/$TOTAL] Building: $repo"
+            echo "▶ Building: $repo"
             echo "================================================"
 
-            # Show available disk space before each build
             df -h / | tail -1 | awk '{print "Disk free: " $4}'
 
             LESSON_DIR="/tmp/lesson-${repo}"
 
-            # Clone the repo (shallow, latest commit only)
             if ! git clone --depth 1 \
               "https://x-access-token:${GH_TOKEN}@github.com/${ORG}/${repo}.git" \
               "$LESSON_DIR" 2>&1; then
@@ -123,7 +110,6 @@ jobs:
 
             cd "$LESSON_DIR"
 
-            # Install deps (prefer npm ci, fall back to npm install)
             if ! npm ci --no-audit --no-fund 2>&1; then
               echo "⚠ SKIP: npm ci failed for $repo"
               FAILED="$FAILED $repo(install-failed)"
@@ -131,10 +117,8 @@ jobs:
               continue
             fi
 
-            # Clear npm cache after install to free disk space
             npm cache clean --force 2>/dev/null || true
 
-            # Build with the correct base path so assets load from CloudFront subfolder
             if ! npx vite build --base="/${repo}/" 2>&1; then
               echo "⚠ SKIP: build failed for $repo"
               FAILED="$FAILED $repo(build-failed)"
@@ -142,15 +126,13 @@ jobs:
               continue
             fi
 
-            # Confirm dist/ was produced
             if [[ ! -d "dist" ]]; then
-              echo "⚠ SKIP: no dist/ folder found for $repo"
+              echo "⚠ SKIP: no dist/ folder for $repo"
               FAILED="$FAILED $repo(no-dist)"
               cd /; rm -rf "$LESSON_DIR"
               continue
             fi
 
-            # Upload to S3 under /<repo>/ subfolder
             echo "⬆ Uploading $repo to s3://$BUCKET/$repo/"
 
             aws s3 sync "dist/assets" "s3://$BUCKET/$repo/assets" \
@@ -164,33 +146,31 @@ jobs:
               --no-progress
 
             echo "✓ Deployed $repo"
-            ((DEPLOYED++)) || true
+            DEPLOYED=$((DEPLOYED + 1))
 
-            # Aggressive cleanup to preserve disk space for next lesson
+            # Aggressive cleanup
             cd /
             rm -rf "$LESSON_DIR"
-            # Also clear lingering npm cache
             rm -rf ~/.npm/_cacache 2>/dev/null || true
-
           done
 
           echo ""
           echo "================================================"
-          echo "✅ Deployed: $DEPLOYED / $TOTAL lessons"
+          echo "✅ Deployed: $DEPLOYED lessons"
           if [[ -n "$FAILED" ]]; then
-            echo "⚠ Issues with:$FAILED"
-            echo "Re-run individually with the 'single_repo' workflow input."
+            echo "⚠ Issues:$FAILED"
+            echo "Re-run individually using the 'single_repo' workflow input."
           fi
           echo "================================================"
 
       - name: Invalidate CloudFront
         if: always()
         run: |
-          if [[ -n "$CLOUDFRONT_DISTRIBUTION_ID" ]]; then
+          if [[ -n "${CLOUDFRONT_DISTRIBUTION_ID:-}" ]]; then
             aws cloudfront create-invalidation \
               --distribution-id "$CLOUDFRONT_DISTRIBUTION_ID" \
               --paths "/*"
             echo "✓ CloudFront invalidated"
           else
-            echo "⚠ No LESSONS_CLOUDFRONT_DISTRIBUTION_ID set, skipping invalidation"
+            echo "⚠ LESSONS_CLOUDFRONT_DISTRIBUTION_ID not set — add it as a GitHub variable to enable cache invalidation"
           fi
