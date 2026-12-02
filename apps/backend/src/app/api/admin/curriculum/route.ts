@@ -12,7 +12,7 @@ import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { db } from "@/lib/db";
 import { storeGradeExists, StoreError } from "@/lib/content/curriculum-store";
-import { gradeLessonContent } from "@/lib/content/lesson-catalog";
+import { listGradeLessons } from "@/lib/content/lesson-catalog";
 import { gradeLabel, STUDENT_GRADE_IDS } from "@intellia360/shared/content/grades";
 import type { AdminCurriculumGrade } from "@intellia360/shared/types/api/admin-curriculum";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
@@ -21,8 +21,8 @@ async function readGrade(grade: string, students: number): Promise<AdminCurricul
   const base = { grade, title: gradeLabel(grade), students };
   try {
     if (!(await storeGradeExists(grade))) return null;
-    const lessons = await gradeLessonContent(grade);
-    const chapters = new Set(lessons.map((l) => l.chapterId || l.chapterTitle).filter(Boolean)).size;
+    const lessons = await listGradeLessons(grade);
+    const chapters = new Set(lessons.map((l) => l.chapterId).filter(Boolean)).size;
     return { ...base, chapters, lessons };
   } catch (err) {
     // One broken curriculum file must not hide every other grade.
