@@ -173,10 +173,11 @@ jobs:
           fi
           echo "================================================"
 
-          # Fail the job if any lesson failed
+          # Report failures but don't fail the whole job
+          # Individual lesson build failures should not block the rest
           if [[ -n "$FAILED" ]]; then
-            echo "Some lessons failed to deploy. Check logs above."
-            exit 1
+            echo "⚠ The following lessons had issues (others deployed fine):$FAILED"
+            echo "These can be re-run individually using the 'single_repo' input."
           fi
 
       - name: Invalidate CloudFront
