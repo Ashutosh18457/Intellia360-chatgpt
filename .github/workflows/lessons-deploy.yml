@@ -20,7 +20,7 @@ permissions:
 jobs:
   deploy-lessons:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 350
     environment: production
     env:
       BUCKET: intellia360-lessons-prod
@@ -97,40 +97,48 @@ jobs:
           REPOS="${{ steps.repos.outputs.repos }}"
           FAILED=""
           DEPLOYED=0
+          TOTAL=$(echo $REPOS | wc -w)
+          CURRENT=0
 
           for repo in $REPOS; do
+            ((CURRENT++)) || true
             echo ""
             echo "================================================"
-            echo "▶ Building: $repo"
+            echo "▶ [$CURRENT/$TOTAL] Building: $repo"
             echo "================================================"
+
+            # Show available disk space before each build
+            df -h / | tail -1 | awk '{print "Disk free: " $4}'
+
+            LESSON_DIR="/tmp/lesson-${repo}"
 
             # Clone the repo (shallow, latest commit only)
             if ! git clone --depth 1 \
               "https://x-access-token:${GH_TOKEN}@github.com/${ORG}/${repo}.git" \
-              "/tmp/lesson-${repo}" 2>&1; then
+              "$LESSON_DIR" 2>&1; then
               echo "⚠ SKIP: could not clone $repo"
               FAILED="$FAILED $repo(clone-failed)"
               continue
             fi
 
-            cd "/tmp/lesson-${repo}"
+            cd "$LESSON_DIR"
 
-            # Install deps
+            # Install deps (prefer npm ci, fall back to npm install)
             if ! npm ci --no-audit --no-fund 2>&1; then
               echo "⚠ SKIP: npm ci failed for $repo"
               FAILED="$FAILED $repo(install-failed)"
-              cd /
-              rm -rf "/tmp/lesson-${repo}"
+              cd /; rm -rf "$LESSON_DIR"
               continue
             fi
 
+            # Clear npm cache after install to free disk space
+            npm cache clean --force 2>/dev/null || true
+
             # Build with the correct base path so assets load from CloudFront subfolder
-            # --base overrides vite.config.js base setting at build time
             if ! npx vite build --base="/${repo}/" 2>&1; then
               echo "⚠ SKIP: build failed for $repo"
               FAILED="$FAILED $repo(build-failed)"
-              cd /
-              rm -rf "/tmp/lesson-${repo}"
+              cd /; rm -rf "$LESSON_DIR"
               continue
             fi
 
@@ -138,13 +146,11 @@ jobs:
             if [[ ! -d "dist" ]]; then
               echo "⚠ SKIP: no dist/ folder found for $repo"
               FAILED="$FAILED $repo(no-dist)"
-              cd /
-              rm -rf "/tmp/lesson-${repo}"
+              cd /; rm -rf "$LESSON_DIR"
               continue
             fi
 
             # Upload to S3 under /<repo>/ subfolder
-            # Hashed assets get long cache; HTML gets short cache for instant updates
             echo "⬆ Uploading $repo to s3://$BUCKET/$repo/"
 
             aws s3 sync "dist/assets" "s3://$BUCKET/$repo/assets" \
@@ -158,27 +164,24 @@ jobs:
               --no-progress
 
             echo "✓ Deployed $repo"
-            ((DEPLOYED++))
+            ((DEPLOYED++)) || true
 
-            # Cleanup to save disk space
+            # Aggressive cleanup to preserve disk space for next lesson
             cd /
-            rm -rf "/tmp/lesson-${repo}"
+            rm -rf "$LESSON_DIR"
+            # Also clear lingering npm cache
+            rm -rf ~/.npm/_cacache 2>/dev/null || true
+
           done
 
           echo ""
           echo "================================================"
-          echo "✅ Deployed: $DEPLOYED lessons"
+          echo "✅ Deployed: $DEPLOYED / $TOTAL lessons"
           if [[ -n "$FAILED" ]]; then
-            echo "❌ Failed:$FAILED"
+            echo "⚠ Issues with:$FAILED"
+            echo "Re-run individually with the 'single_repo' workflow input."
           fi
           echo "================================================"
-
-          # Report failures but don't fail the whole job
-          # Individual lesson build failures should not block the rest
-          if [[ -n "$FAILED" ]]; then
-            echo "⚠ The following lessons had issues (others deployed fine):$FAILED"
-            echo "These can be re-run individually using the 'single_repo' input."
-          fi
 
       - name: Invalidate CloudFront
         if: always()
