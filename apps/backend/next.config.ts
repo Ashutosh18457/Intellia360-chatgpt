@@ -81,7 +81,7 @@ const securityHeaders = [
       // src/lib/content/lesson-modules.ts — the Editor rejects
       // architecture/video links on any site not listed here.
       //
-      "frame-src 'self' https://accounts.google.com https://*.vercel.app https://www.youtube.com https://youtube.com https://www.youtube-nocookie.com https://drive.google.com",
+      "frame-src 'self' https://accounts.google.com https://*.vercel.app https://*.cloudfront.net https://www.youtube.com https://youtube.com https://www.youtube-nocookie.com https://drive.google.com",
 
       // Prevent plugins
       "object-src 'none'",
