@@ -49,6 +49,108 @@
     outline-offset: 2px;
 }
 
+/* Country picker (CountryPicker.tsx) */
+
+.billing-country {
+    position: relative;
+}
+
+.billing-country-box {
+    position: relative;
+}
+
+.billing-country input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 36px 0 12px;
+    border: 1px solid #d6e0ee;
+    border-radius: 12px;
+    background: #ffffff;
+    color: #101828;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+.billing-country input::placeholder {
+    color: #64748b;
+    font-weight: 500;
+}
+
+.billing-country input:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, .3);
+    outline-offset: 2px;
+}
+
+.billing-country-caret {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    transform: translateY(-55%);
+    color: #64748b;
+    pointer-events: none;
+}
+
+.billing-country-list {
+    position: absolute;
+    z-index: 30;
+    top: 100%;
+    left: 0;
+    right: 0;
+    max-height: 280px;
+    margin: 6px 0 0;
+    padding: 6px;
+    overflow-y: auto;
+    border: 1px solid #d6e0ee;
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: 0 16px 40px rgba(15, 23, 42, .14);
+    list-style: none;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.billing-country-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 10px;
+    border-radius: 8px;
+    color: #101828;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.billing-country-option small {
+    color: #94a3b8;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.billing-country-option.is-active {
+    background: #eff6ff;
+}
+
+.billing-country-option.is-selected {
+    color: #1d4ed8;
+}
+
+.billing-country-option.is-last-popular {
+    margin-bottom: 6px;
+    border-bottom: 1px solid #eef2f7;
+    border-radius: 8px 8px 0 0;
+}
+
+.billing-country-empty {
+    padding: 10px;
+    color: #64748b;
+    font-size: 14px;
+}
+
 .billing-toggle {
     display: inline-flex;
     padding: 4px;

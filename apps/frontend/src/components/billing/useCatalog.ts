@@ -1,13 +1,13 @@
 "use client";
 
 /**
- * The buyer's country/currency and the price catalog for it. Starts from the
- * choice remembered in this browser, else a guess from the time zone and
- * language; every change is remembered for next time.
+ * The plans on sale and their prices for the country the buyer chose. Until a
+ * country is chosen the catalog has the plans but no prices; nothing is
+ * guessed. The choice is remembered in this browser for next time.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BillingCatalog } from "@intellia360/shared/types/api/billing";
-import { fetchCatalog, guessCountry, loadRegion, saveRegion, type ApiResult, type Region } from "@/lib/billing";
+import { fetchCatalog, loadRegion, saveRegion, type ApiResult, type Region } from "@/lib/billing";
 
 export function useCatalog() {
   const [catalog, setCatalog] = useState<BillingCatalog | null>(null);
@@ -25,21 +25,21 @@ export function useCatalog() {
     }
     setError("");
     setCatalog(res.data);
-    saveRegion({ country: res.data.country, currency: res.data.currency });
+    if (res.data.country) saveRegion({ country: res.data.country, currency: res.data.currency });
   }, []);
 
   const load = useCallback(
-    (region: Region) => {
+    (region: Region | null) => {
       const id = ++request.current;
-      void fetchCatalog(region.country, region.currency).then((res) => apply(id, res));
+      void fetchCatalog(region?.country ?? null, region?.currency ?? null).then((res) => apply(id, res));
     },
     [apply]
   );
 
   useEffect(() => {
-    const region = loadRegion() ?? { country: guessCountry(), currency: null };
     const id = ++request.current;
-    void fetchCatalog(region.country, region.currency).then((res) => apply(id, res));
+    const region = loadRegion();
+    void fetchCatalog(region?.country ?? null, region?.currency ?? null).then((res) => apply(id, res));
   }, [apply]);
 
   const setCountry = useCallback(
@@ -51,7 +51,7 @@ export function useCatalog() {
   );
   const setCurrency = useCallback(
     (currency: string) => {
-      if (!catalog) return;
+      if (!catalog?.country) return;
       setLoading(true);
       load({ country: catalog.country, currency });
     },

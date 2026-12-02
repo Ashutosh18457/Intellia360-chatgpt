@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useStudentContext } from "@/context/StudentContext";
 import { useMembership } from "@/lib/billing";
+import { gradeLabel } from "@intellia360/shared/content/grades";
 
 type NavItem = {
   label: string;
@@ -24,13 +25,13 @@ type IconName =
   | "profile"
   | "lessons"
   | "play"
-  | "membership"
-  | "demo";
+  | "membership";
 
 export default function Sidebar() {
   const {
     curriculum,
     currentGrade,
+    gradeReady,
     activeLessonData,
     setActiveLessonId,
     completedLessons,
@@ -168,11 +169,6 @@ export default function Sidebar() {
       label: "Notifications",
       icon: "notifications",
       href: "/student/notifications",
-    },
-    {
-      label: "Demo Lessons",
-      icon: "demo",
-      href: "/student/demo-lessons",
     },
     {
       label: "Membership",
@@ -547,7 +543,7 @@ export default function Sidebar() {
 
               <div>
                 <strong>
-                  {currentGrade?.toUpperCase()}
+                  {gradeReady ? gradeLabel(currentGrade, { subject: false }) : "…"}
                 </strong>
 
                 <span>
@@ -714,14 +710,6 @@ function SidebarIcon({ name }: { name: IconName }) {
         <rect x="3" y="5.5" width="18" height="13" rx="2.5" />
         <path d="M3 10h18" />
         <path d="M7 15h4" />
-      </>
-    ),
-    demo: (
-      <>
-        <rect x="2" y="3" width="20" height="14" rx="2" />
-        <path d="M8 21h8M12 17v4" />
-        <path d="m10 10 2-2 2 2" />
-        <path d="M12 8v5" />
       </>
     ),
   };

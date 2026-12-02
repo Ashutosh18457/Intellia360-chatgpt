@@ -10,6 +10,7 @@ import AdminLayout from "@/components/admin/AdminLayout";
 import { Crown, RefreshCw } from "@/components/admin/icons";
 import { apiFetch } from "@/lib/api";
 import { planDisplayName, type PlanTier } from "@intellia360/shared/billing/plans";
+import type { AdminPlanRow } from "@intellia360/shared/types/api/billing";
 import { formatMoney } from "@intellia360/shared/billing/currencies";
 import type { AdminGrantRow, AdminSubscriptionRow } from "@intellia360/shared/types/api/billing";
 
@@ -74,7 +75,37 @@ export default function AdminMembershipsPage() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [syncing, setSyncing] = useState(false);
-  const [grant, setGrant] = useState({ email: "", tier: "PLUS", days: "30", reason: "" });
+  const [grant, setGrant] = useState({ email: "", tier: "PLUS", days: "30", reason: "", everyone: false });
+  const [plans, setPlans] = useState<AdminPlanRow[]>([]);
+  // One purchase's action panel at a time.
+  const [action, setAction] = useState<{ id: string; kind: "extend" | "change"; days: string; tier: PlanTier } | null>(null);
+  const [acting, setActing] = useState(false);
+
+  useEffect(() => {
+    void getJson<AdminPlanRow[]>("/api/admin/billing/plans").then((r) => r.data && setPlans(r.data));
+  }, []);
+
+  const name = (tier: PlanTier) => planDisplayName(tier, plans);
+
+  const act = async (label: string, url: string, body: unknown) => {
+    setActing(true);
+    const res = await send(url, "POST", body);
+    setActing(false);
+    setMessage({ ok: res.ok, text: res.ok ? `${label}: ${res.message}` : res.message });
+    if (res.ok) {
+      setAction(null);
+      void load({ status, product });
+    }
+  };
+
+  const cancelPurchase = (s: AdminSubscriptionRow, endAccessNow: boolean) => {
+    const who = `${s.payer.name} (${name(s.tier)})`;
+    const question = endAccessNow
+      ? `End ${who} now?\n\nAuto-renewal stops and access ends immediately. Nothing is refunded — refund from Payments if needed.`
+      : `Stop auto-renewal for ${who}?\n\nThey keep access until the end of the period already paid for.`;
+    if (!window.confirm(question)) return;
+    void act("Cancel", `/api/admin/billing/subscriptions/${encodeURIComponent(s.id)}/cancel`, { endAccessNow });
+  };
 
   const show = useCallback(
     ([s, g]: Awaited<ReturnType<typeof fetchBoth>>) => {
@@ -110,21 +141,28 @@ export default function AdminMembershipsPage() {
 
   const addGrant = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await send("/api/admin/billing/grants", "POST", {
-      email: grant.email.trim(),
-      tier: grant.tier,
-      days: Number(grant.days),
-      reason: grant.reason.trim() || null,
-    });
+    if (
+      grant.everyone &&
+      !window.confirm(`Give ${name(grant.tier as PlanTier)} to EVERY student and parent account for ${grant.days} day(s)?`)
+    ) {
+      return;
+    }
+    const res = await send(
+      "/api/admin/billing/grants",
+      "POST",
+      grant.everyone
+        ? { allLearners: true, tier: grant.tier, days: Number(grant.days), reason: grant.reason.trim() || null }
+        : { email: grant.email.trim(), tier: grant.tier, days: Number(grant.days), reason: grant.reason.trim() || null }
+    );
     setMessage({ ok: res.ok, text: res.message });
     if (res.ok) {
-      setGrant({ email: "", tier: grant.tier, days: grant.days, reason: "" });
+      setGrant({ email: "", tier: grant.tier, days: grant.days, reason: "", everyone: false });
       void load({ status, product });
     }
   };
 
   const revoke = async (row: AdminGrantRow) => {
-    if (!window.confirm(`Revoke ${planDisplayName(row.tier)} for ${row.user.email}?`)) return;
+    if (!window.confirm(`Revoke ${name(row.tier)} for ${row.user.email}?`)) return;
     const res = await send(`/api/admin/billing/grants/${encodeURIComponent(row.id)}`, "DELETE");
     setMessage({ ok: res.ok, text: res.message });
     void load({ status, product });
@@ -187,14 +225,15 @@ export default function AdminMembershipsPage() {
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Period ends</th>
                   <th className="px-4 py-3">Razorpay</th>
+                  <th className="px-4 py-3">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {loading && (
-                  <tr><td colSpan={7} className="px-4 py-6 text-slate-500">Loading…</td></tr>
+                  <tr><td colSpan={8} className="px-4 py-6 text-slate-500">Loading…</td></tr>
                 )}
                 {!loading && subs.length === 0 && (
-                  <tr><td colSpan={7} className="px-4 py-6 text-slate-500">No purchases yet.</td></tr>
+                  <tr><td colSpan={8} className="px-4 py-6 text-slate-500">No purchases yet.</td></tr>
                 )}
                 {subs.map((s) => (
                   <tr key={s.id} className="border-t border-slate-100 align-top">
@@ -203,13 +242,13 @@ export default function AdminMembershipsPage() {
                       <div className="text-xs text-slate-500">{s.payer.email}</div>
                     </td>
                     <td className="px-4 py-3">
-                      <div className="font-semibold">{planDisplayName(s.tier)}</div>
+                      <div className="font-semibold">{name(s.tier)}</div>
                       <div className="text-xs text-slate-500">
                         {s.interval === "MONTHLY" ? "Monthly" : "Annual"} · {s.mode === "AUTO_RENEW" ? "Auto-renew" : "Pass"}
                         {s.cancelAtPeriodEnd ? " · cancelling" : ""}
                       </div>
                       {s.pendingChange && (
-                        <div className="text-xs text-indigo-600">Next: {planDisplayName(s.pendingChange.tier)} × {s.pendingChange.seats}</div>
+                        <div className="text-xs text-indigo-600">Next: {name(s.pendingChange.tier)} × {s.pendingChange.seats}</div>
                       )}
                     </td>
                     <td className="px-4 py-3 text-slate-700">{s.learners.map((l) => l.name).join(", ")}</td>
@@ -223,6 +262,92 @@ export default function AdminMembershipsPage() {
                       {s.inTrial ? `trial ends ${day(s.trialEndsAt)}` : s.status === "PENDING" ? (s.graceUntil ? `grace to ${day(s.graceUntil)}` : "no access") : day(s.currentPeriodEnd)}
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-slate-500">{s.gatewayId}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-col items-start gap-1 text-xs font-bold">
+                        {s.mode === "AUTO_RENEW" && s.canCancel && (
+                          <button type="button" disabled={acting} className="text-amber-700 hover:underline" onClick={() => cancelPurchase(s, false)}>
+                            Cancel at period end
+                          </button>
+                        )}
+                        {s.grantsAccess && (
+                          <button type="button" disabled={acting} className="text-red-600 hover:underline" onClick={() => cancelPurchase(s, true)}>
+                            End access now
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={acting}
+                          className="text-indigo-600 hover:underline"
+                          onClick={() => setAction({ id: s.id, kind: "extend", days: "30", tier: s.tier })}
+                        >
+                          Extend…
+                        </button>
+                        {s.canChange && (
+                          <button
+                            type="button"
+                            disabled={acting}
+                            className="text-indigo-600 hover:underline"
+                            onClick={() => setAction({ id: s.id, kind: "change", days: "30", tier: s.tier })}
+                          >
+                            Change plan…
+                          </button>
+                        )}
+                      </div>
+                      {action?.id === s.id && (
+                        <div className="mt-2 grid gap-2 rounded-lg bg-slate-50 p-2 text-xs">
+                          {action.kind === "extend" ? (
+                            <label className="grid gap-1 font-semibold text-slate-600">
+                              Extra days, free
+                              <input
+                                type="number"
+                                min={1}
+                                max={3660}
+                                value={action.days}
+                                onChange={(e) => setAction({ ...action, days: e.target.value })}
+                                className="w-24 rounded-lg px-2 py-1"
+                                style={FIELD}
+                              />
+                            </label>
+                          ) : (
+                            <label className="grid gap-1 font-semibold text-slate-600">
+                              New level from the next renewal
+                              <select
+                                value={action.tier}
+                                onChange={(e) => setAction({ ...action, tier: e.target.value as PlanTier })}
+                                className="rounded-lg px-2 py-1"
+                                style={FIELD}
+                              >
+                                {plans
+                                  .filter((pl) => pl.product === s.product && pl.onSale)
+                                  .map((pl) => (
+                                    <option key={pl.tier} value={pl.tier}>{pl.name}</option>
+                                  ))}
+                              </select>
+                            </label>
+                          )}
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              className="admin-btn-primary"
+                              disabled={acting}
+                              onClick={() =>
+                                action.kind === "extend"
+                                  ? void act("Extend", `/api/admin/billing/subscriptions/${encodeURIComponent(s.id)}/extend`, { days: Number(action.days) })
+                                  : void act("Change", `/api/admin/billing/subscriptions/${encodeURIComponent(s.id)}/change`, {
+                                      tier: action.tier,
+                                      learnerIds: s.learners.map((l) => l.id),
+                                    })
+                              }
+                            >
+                              {acting ? "Saving…" : "Apply"}
+                            </button>
+                            <button type="button" className="admin-btn-secondary" onClick={() => setAction(null)}>
+                              Close
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -239,13 +364,26 @@ export default function AdminMembershipsPage() {
           <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => void addGrant(e)}>
             <label className="grid gap-1 text-xs font-semibold text-slate-600">
               Learner email
-              <input type="email" required value={grant.email} onChange={(e) => setGrant({ ...grant, email: e.target.value })} className="w-64 rounded-lg px-3 py-2 text-sm" style={FIELD} />
+              <input
+                type="email"
+                required={!grant.everyone}
+                disabled={grant.everyone}
+                placeholder={grant.everyone ? "Every learner" : ""}
+                value={grant.everyone ? "" : grant.email}
+                onChange={(e) => setGrant({ ...grant, email: e.target.value })}
+                className="w-64 rounded-lg px-3 py-2 text-sm"
+                style={FIELD}
+              />
+            </label>
+            <label className="flex items-center gap-2 pb-2 text-xs font-semibold text-slate-600">
+              <input type="checkbox" checked={grant.everyone} onChange={(e) => setGrant({ ...grant, everyone: e.target.checked })} />
+              All students and parents
             </label>
             <label className="grid gap-1 text-xs font-semibold text-slate-600">
               Access
               <select value={grant.tier} onChange={(e) => setGrant({ ...grant, tier: e.target.value })} className="rounded-lg px-3 py-2 text-sm" style={FIELD}>
                 {(["CORE", "PLUS", "ULTRA", "INTELLIAPLAY"] as PlanTier[]).map((t) => (
-                  <option key={t} value={t}>{planDisplayName(t)}</option>
+                  <option key={t} value={t}>{name(t)}</option>
                 ))}
               </select>
             </label>
@@ -284,7 +422,7 @@ export default function AdminMembershipsPage() {
                         <div className="font-semibold">{g.user.name}</div>
                         <div className="text-xs text-slate-500">{g.user.email}</div>
                       </td>
-                      <td className="px-4 py-3">{planDisplayName(g.tier)}</td>
+                      <td className="px-4 py-3">{name(g.tier)}</td>
                       <td className="px-4 py-3">{g.revokedAt ? `revoked ${day(g.revokedAt)}` : day(g.validUntil)}</td>
                       <td className="px-4 py-3 text-xs text-slate-500">{g.grantedBy}</td>
                       <td className="px-4 py-3 text-slate-600">{g.reason ?? "—"}</td>

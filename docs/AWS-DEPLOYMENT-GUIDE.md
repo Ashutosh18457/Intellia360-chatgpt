@@ -1565,33 +1565,35 @@ on boot.
 | `next build` killed on the server | out of memory | check the swap (8.1), or use `t3.medium` |
 | Health check `{"status":"unavailable"}` | database unreachable | `DATABASE_URL`; Atlas network access has `<ELASTIC_IP>/32` |
 | Session Manager can't connect | instance role or network | 7.6 |
-| Editor lesson changes disappear after a backend deploy | known issue, see section 23 | apply the fix in section 23 |
+| Editor lesson changes disappear after a backend deploy | releases built before the section 23 fix | run `npm run db:restore-curriculum` in `current/apps/backend` (section 23) |
 
 ---
 
-## 23. Known issue to fix before relying on the editor
+## 23. Editor saves across deploys (fixed)
 
-`apps/backend/scripts/restore-curriculum.mjs` looks up saved curriculum
-documents with the filter `deletedAt: null`. In Prisma's MongoDB connector
-that filter **skips documents where `deletedAt` was never written**, which is
-every normal editor save.
+Every backend deploy runs `apps/backend/scripts/restore-curriculum.mjs` to
+carry lesson and curriculum edits made in the editor into the new release.
+The script used to look up saved documents with the filter `deletedAt: null`,
+which in Prisma's MongoDB connector **skips documents where `deletedAt` was
+never written** — every lesson or curriculum saved only once. Those edits were
+left out of each new release (they stayed in the `curriculum_documents`
+collection).
 
-Every backend deploy runs this script to carry editor changes into the new
-release. As a result, **lesson and curriculum edits made in the editor on the
-server are not carried into the next release**. The edits are not lost from the
-database: they remain in the `curriculum_documents` collection and can be
-restored once the filter is fixed.
+The script now uses the same filter as the application (`notDeleted()` in
+`apps/backend/src/lib/db-filters.ts`). After the first deploy with the fix,
+edits that were left out earlier are restored automatically. To bring them
+back without a deploy, run it by hand as the `intellia` user (the API reads
+these files on every request, so no restart is needed):
 
-The fix is to use the same filter the application already uses elsewhere
-(`notDeleted()` in `apps/backend/src/lib/db-filters.ts`):
-
-```js
-// apps/backend/scripts/restore-curriculum.mjs — in the bulk rehydrate query
-...(INCLUDE_DELETED ? {} : { OR: [{ deletedAt: null }, { deletedAt: { isSet: false } }] }),
+```bash
+cd /srv/intellia360/current/apps/backend
+npm run db:restore-curriculum -- --dry-run   # preview
+npm run db:restore-curriculum
 ```
 
-Until it is fixed, avoid editing curriculum on the live site, or commit the
-changed JSON files to the repository.
+Students see editor changes without a frontend deploy: the student screens
+read the curriculum from `GET /api/student/curriculum`, and lesson saves also
+update the lesson's topic in `curriculum.json`.
 
 ---
 

@@ -1,24 +1,5 @@
 name: Frontend — build & deploy to S3 + CloudFront
 
-# Pull requests: install, type-check, build the static export and verify the
-# CloudFront router against it (no deploy).
-# Push to main:  the same, then upload ./out to S3, publish the router function
-#                and invalidate CloudFront.
-#
-# No AWS keys are stored in GitHub: the deploy job assumes an IAM role through
-# GitHub's OIDC token.
-#
-# Required repository configuration (Settings → Secrets and variables → Actions):
-#   secret   AWS_DEPLOY_ROLE_ARN                  IAM role trusted for this repo's OIDC token
-#   variable AWS_REGION                           e.g. ap-south-1 (the bucket's region)
-#   variable FRONTEND_S3_BUCKET                   e.g. intellia360-frontend-prod
-#   variable FRONTEND_CLOUDFRONT_DISTRIBUTION_ID  e.g. E1ABCDEF2GHIJK
-#   variable FRONTEND_ROUTER_FUNCTION_NAME        optional, e.g. intellia360-frontend-router
-#   variable NEXT_PUBLIC_API_URL                  e.g. https://api.yourdomain.com
-#   variable NEXT_PUBLIC_GOOGLE_CLIENT_ID         optional, Google OAuth client id
-# NEXT_PUBLIC_* values are public by design — they are compiled into the
-# JavaScript every visitor downloads — so they are variables, not secrets.
-
 on:
   pull_request:
     branches: [main]
@@ -49,6 +30,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    environment: production
     steps:
       - uses: actions/checkout@v4
 
@@ -119,18 +101,10 @@ jobs:
       - name: Upload to S3
         run: |
           set -euo pipefail
-          # Content-hashed bundles: cache forever. Uploaded first so new pages
-          # never reference a chunk that is not there yet. Old chunks are kept
-          # for visitors still holding an older page.
           aws s3 sync out/_next/static "s3://$BUCKET/_next/static" \
             --cache-control "public,max-age=31536000,immutable" --no-progress
-
-          # Pages, router data and public assets: browsers revalidate, CloudFront
-          # keeps them until the invalidation below.
           aws s3 sync out "s3://$BUCKET" --delete --exclude "_next/static/*" \
             --cache-control "public,max-age=0,s-maxage=31536000,must-revalidate" --no-progress
-
-          # Module workers (pdf.js) must be served with a JavaScript MIME type.
           aws s3 cp out "s3://$BUCKET" --recursive --exclude "*" --include "*.mjs" \
             --content-type "text/javascript" \
             --cache-control "public,max-age=0,s-maxage=31536000,must-revalidate" \

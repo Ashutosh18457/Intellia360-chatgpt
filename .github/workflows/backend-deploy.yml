@@ -1,19 +1,5 @@
 name: Backend — build & deploy to EC2
 
-# Pull requests: install, type-check and build the API (no deploy).
-# Push to main:  the same checks, then deploy apps/backend to EC2.
-#
-# No AWS keys are stored in GitHub. The deploy job exchanges GitHub's OIDC token
-# for a short-lived IAM role, then runs deploy/deploy.sh on the instance through
-# SSM Run Command, so the EC2 security group needs no inbound SSH.
-#
-# Required repository configuration (Settings → Secrets and variables → Actions):
-#   secret   AWS_DEPLOY_ROLE_ARN   IAM role trusted for this repo's OIDC token
-#   variable AWS_REGION            e.g. ap-south-1
-#   variable EC2_INSTANCE_ID       e.g. i-0123456789abcdef0
-# API secrets (DATABASE_URL, AUTH_JWT_SECRET, …) live only on the instance in
-# /srv/intellia360/shared/.env — see docs/DEPLOYMENT-AWS.md.
-
 on:
   pull_request:
     branches: [main]
@@ -66,9 +52,6 @@ jobs:
       - name: Build
         run: npm run build:backend
         env:
-          # Placeholders so the build can load modules that validate config at
-          # import time. The artifact is discarded; the instance builds with its
-          # own production environment.
           AUTH_JWT_SECRET: ci-build-only-placeholder-not-a-real-secret-0123456789
           DATABASE_URL: mongodb://127.0.0.1:27017/ci-build-only
 
@@ -98,7 +81,6 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Runs as the app user; uses deploy.sh from the commit being deployed.
           inner='set -euo pipefail
           cd /srv/intellia360
           git -C repo.git fetch -q origin "+refs/heads/*:refs/heads/*"

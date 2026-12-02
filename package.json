@@ -12,6 +12,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "postinstall": "npm run prisma:generate --workspace=@intellia360/backend",
     "dev": "node scripts/dev.mjs",
     "dev:frontend": "npm run dev -w @intellia360/frontend --",
     "dev:backend": "npm run dev -w @intellia360/backend --",
@@ -21,6 +22,7 @@
     "start": "npm run start -w @intellia360/backend --",
     "lint": "npm run lint -w @intellia360/backend && npm run lint -w @intellia360/frontend",
     "typecheck": "npm run typecheck -w @intellia360/shared && tsc --noEmit -p apps/backend && tsc --noEmit -p apps/frontend",
+    "test": "npm run test -w @intellia360/backend --",
     "seed": "npm run seed -w @intellia360/backend --",
     "prisma:generate": "npm run prisma:generate -w @intellia360/backend --",
     "prisma:migrate": "npm run prisma:migrate -w @intellia360/backend --",

@@ -5,6 +5,7 @@ import Header from "@/components/common/Header";
 import Sidebar from "@/components/student/Sidebar";
 import StickyBottomContainer from "@/components/student/StickyBottomContainer";
 import SessionGuard from "@/components/auth/SessionGuard";
+import MembershipGate from "@/components/billing/MembershipGate";
 import { StudentProvider } from "@/context/StudentContext";
 import "@/styles/layout.css";
 import "@/styles/student-sidebar.css";
@@ -22,7 +23,7 @@ export default function StudentLayout({
           <div className="student-body">
             <Sidebar />
             <main className="student-main-content">
-              {children}
+              <MembershipGate>{children}</MembershipGate>
             </main>
           </div>
           <Suspense fallback={null}>

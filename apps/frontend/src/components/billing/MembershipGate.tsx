@@ -14,7 +14,7 @@ import { useMembership } from "@/lib/billing";
 import styles from "./MembershipGate.module.css";
 
 /** Pages every signed-in learner can open, membership or not. */
-const OPEN_PATHS = ["/student/membership", "/student/profile", "/student/notifications", "/student/demo-lessons"];
+const OPEN_PATHS = ["/student/membership", "/student/profile", "/student/notifications"];
 
 const isUnder = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
 

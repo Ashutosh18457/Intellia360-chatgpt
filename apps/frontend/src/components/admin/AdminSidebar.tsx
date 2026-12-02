@@ -33,6 +33,7 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   CreditCard,
   Crown,
   IndianRupee,
+  Sparkles,
   FileText,
   Settings,
 };

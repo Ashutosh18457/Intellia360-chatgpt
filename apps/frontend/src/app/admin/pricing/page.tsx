@@ -33,7 +33,7 @@ import {
   toMinorUnits,
 } from "@intellia360/shared/billing/currencies";
 import { HOME_CURRENCY } from "@intellia360/shared/billing/countries";
-import type { AdminPriceBook } from "@intellia360/shared/types/api/billing";
+import type { AdminPlanRow, AdminPriceBook } from "@intellia360/shared/types/api/billing";
 
 const cellKey = (tier: string, interval: string, currency: string) => `${tier}|${interval}|${currency}`;
 const PERMANENT = new Set([HOME_CURRENCY, FALLBACK_CURRENCY]);
@@ -70,6 +70,46 @@ export default function AdminPricingPage() {
     setDiscount(String(data.familyDiscountPercent));
     setTrialDays(String(data.trialDays));
   }, []);
+
+  // Plan names and which plans are on sale, for the table headings.
+  const [plans, setPlans] = useState<AdminPlanRow[]>([]);
+  const [switching, setSwitching] = useState(false);
+
+  useEffect(() => {
+    apiFetch("/api/admin/billing/plans", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((json) => {
+        if (json?.success && Array.isArray(json.data)) setPlans(json.data as AdminPlanRow[]);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  /** Open or close sales straight away (separate from the price edits below). */
+  const switchSales = async (open: boolean) => {
+    const question = open
+      ? "Open sales now?\n\nEvery learner without a membership (free trial, paid plan or complimentary access) will be locked out of lessons, quizzes, games and the AI Tutor until they start a trial or buy. Consider giving existing learners complimentary access first (Memberships page)."
+      : "Close sales now?\n\nNobody can buy or start a trial, and every learner gets full access again until sales reopen.";
+    if (!window.confirm(question)) return;
+    setSwitching(true);
+    try {
+      const res = await apiFetch("/api/admin/billing/prices", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ salesEnabled: open }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success && json.data) {
+        setBook(json.data as AdminPriceBook);
+        setMessage({ ok: true, text: open ? "Sales are open." : "Sales are closed." });
+      } else {
+        setMessage({ ok: false, text: json?.message ?? `Could not change sales (${res.status}).` });
+      }
+    } catch {
+      setMessage({ ok: false, text: "Could not reach the API." });
+    } finally {
+      setSwitching(false);
+    }
+  };
 
   useEffect(() => {
     apiFetch("/api/admin/billing/prices", { cache: "no-store" })
@@ -142,13 +182,13 @@ export default function AdminPricingPage() {
         const family = seatTotalMinor(minor, MAX_SEATS, discountNumber, 2);
         if (family > INR_AUTODEBIT_LIMIT_MINOR) {
           out.push(
-            `${planDisplayName(tier as PlanTier)} ${interval === "MONTHLY" ? "monthly" : "annual"} for ${MAX_SEATS} learners is ${formatMoney(family, "INR", "en-IN")} — above the ₹15,000 auto-debit limit, so those families can only pay once.`
+            `${planDisplayName(tier as PlanTier, plans)} ${interval === "MONTHLY" ? "monthly" : "annual"} for ${MAX_SEATS} learners is ${formatMoney(family, "INR", "en-IN")} — above the ₹15,000 auto-debit limit, so those families can only pay once.`
           );
         }
       }
     }
     return out;
-  }, [currencies, values, discountNumber, discountValid]);
+  }, [currencies, values, discountNumber, discountValid, plans]);
 
   const save = async () => {
     if (invalid.size > 0 || !discountValid || !trialValid) {
@@ -210,13 +250,35 @@ export default function AdminPricingPage() {
         </div>
 
         {book && (
-          <div className="flex flex-wrap gap-2 text-xs font-bold">
-            <span className={`rounded-full px-3 py-1 ${book.billingEnabled ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>
-              {book.billingEnabled ? "Sales open (BILLING_ENABLED=true)" : "Sales closed — BILLING_ENABLED is not true"}
-            </span>
-            <span className={`rounded-full px-3 py-1 ${book.gatewayConfigured ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
-              {book.gatewayConfigured ? "Razorpay keys configured" : "Razorpay keys missing"}
-            </span>
+          <div className="admin-card p-5 flex flex-wrap items-center justify-between gap-4" style={{ justifyContent: "space-between" }}>
+            <div className="space-y-1">
+              <p className="text-sm font-extrabold text-slate-900">
+                Sales are{" "}
+                <span className={book.billingEnabled ? "text-green-700" : "text-amber-700"}>
+                  {book.billingEnabled ? "OPEN" : "CLOSED"}
+                </span>
+              </p>
+              <p className="text-xs text-slate-500 max-w-xl">
+                {book.serverLocked
+                  ? "The server setting BILLING_ENABLED=false keeps sales closed. Remove it from the API environment to use this switch."
+                  : book.billingEnabled
+                    ? "Learners need a membership (free trial, paid plan or complimentary access) to use the student portal."
+                    : "Nobody can buy, and every learner has full access. Open sales when prices and plans are ready."}
+              </p>
+              <div className="flex flex-wrap gap-2 pt-1 text-xs font-bold">
+                <span className={`rounded-full px-3 py-1 ${book.gatewayConfigured ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
+                  {book.gatewayConfigured ? "Razorpay keys configured" : "Razorpay keys missing"}
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              className={book.billingEnabled ? "admin-btn-secondary" : "admin-btn-primary"}
+              disabled={switching || book.serverLocked}
+              onClick={() => void switchSales(!book.billingEnabled)}
+            >
+              {switching ? "Saving…" : book.billingEnabled ? "Close sales" : "Open sales"}
+            </button>
           </div>
         )}
 
@@ -244,7 +306,7 @@ export default function AdminPricingPage() {
           </label>
           <p className="text-xs text-slate-500">Up to {MAX_SEATS} learners per purchase. 0 turns the discount off.</p>
           <label className="flex flex-wrap items-center gap-3 text-sm font-semibold text-slate-700">
-            Free trial for new members (Core, Plus, Ultra)
+            Free trial for new members (memberships)
             <input
               type="number"
               min={0}
@@ -270,7 +332,10 @@ export default function AdminPricingPage() {
                 <th className="px-4 py-3" rowSpan={2}>Currency</th>
                 {PRICED_PLANS.map(({ tier }) => (
                   <th key={tier} className="px-2 py-2 text-center" colSpan={2}>
-                    {planDisplayName(tier)}
+                    {planDisplayName(tier, plans)}
+                    {plans.length > 0 && !plans.find((pl) => pl.tier === tier)?.onSale && (
+                      <span className="block text-[10px] font-semibold normal-case text-slate-400">off sale</span>
+                    )}
                   </th>
                 ))}
                 <th className="px-2 py-3" rowSpan={2} />
@@ -309,7 +374,7 @@ export default function AdminPricingPage() {
                             inputMode="decimal"
                             value={values[k] ?? ""}
                             onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))}
-                            aria-label={`${planDisplayName(tier)} ${interval.toLowerCase()} price in ${currency}`}
+                            aria-label={`${planDisplayName(tier, plans)} ${interval.toLowerCase()} price in ${currency}`}
                             className="w-full rounded-lg px-2 py-1.5 text-right font-semibold"
                             style={{
                               border: `1.5px solid ${bad ? "#f87171" : changed ? "#818cf8" : "#cbd5e1"}`,

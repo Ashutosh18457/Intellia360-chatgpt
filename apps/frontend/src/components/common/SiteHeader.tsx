@@ -67,7 +67,7 @@ const SEARCH_INDEX: NavItem[] = [
   })),
   { label: "ThinkTales — story-based math", href: "/thinktales", keywords: "stories tales adventures" },
   { label: "IntelliaPlay — math games & challenges", href: "/intelliaplay", keywords: "play games quiz challenges xp streaks badges" },
-  { label: "Pricing & memberships", href: "/pricing", keywords: "price plans membership subscription core plus ultra family buy cost" },
+  { label: "Pricing & memberships", href: "/pricing", keywords: "price plans membership subscription plus ultra family trial buy cost" },
   { label: "Intellia360 For Schools", href: "/schools", keywords: "school program teachers classroom" },
   { label: "Book A Free Demo", href: "/schools#demo", keywords: "demo contact school" },
   { label: "Partner With Us", href: "/schools#partner", keywords: "partnership coaching centre" },

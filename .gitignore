@@ -31,3 +31,7 @@ backups/
 # frontend: build-time copy of apps/backend/src/data/grades/*/curriculum.json
 # (apps/frontend/scripts/sync-curriculum.mjs)
 apps/frontend/src/data/grades/
+.vscode/
+
+# Local nested repo copy (not part of this monorepo)
+/app
