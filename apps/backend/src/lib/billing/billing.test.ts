@@ -430,8 +430,19 @@ describe("checkout", () => {
     rp.createPlan.mockRejectedValueOnce(new RazorpayError("The requested URL was not found on the server.", 400, "BAD_REQUEST_ERROR"));
     await expect(startCheckout(deps, payer, request)).rejects.toMatchObject({ status: 503, message: expect.stringMatching(/Pay once/) });
 
-    rp.createSubscription.mockRejectedValueOnce(new RazorpayError("Authentication failed", 401, "BAD_REQUEST_ERROR"));
+    // What the live account answered: the keys made orders, Subscriptions said 401.
+    rp.createSubscription.mockRejectedValueOnce(new RazorpayError("Unauthorized", 401, "BAD_REQUEST_ERROR"));
+    await expect(startCheckout(deps, payer, request)).rejects.toMatchObject({ status: 503, message: expect.stringMatching(/Pay once/) });
+
+    rp.createSubscription.mockRejectedValueOnce(new RazorpayError("The total count must be at least 1.", 400, "BAD_REQUEST_ERROR"));
     await expect(startCheckout(deps, payer, request)).rejects.toMatchObject({
+      status: 502,
+      message: expect.stringContaining("Razorpay: The total count must be at least 1."),
+    });
+
+    // A refused order is reported as it is, never as "Subscriptions".
+    rp.createOrder.mockRejectedValueOnce(new RazorpayError("Authentication failed", 401, "BAD_REQUEST_ERROR"));
+    await expect(startCheckout(deps, payer, { ...request, mode: "PASS" })).rejects.toMatchObject({
       status: 502,
       message: expect.stringContaining("Razorpay: Authentication failed"),
     });
@@ -454,8 +465,18 @@ describe("checkout", () => {
     expect(check).toMatchObject({ mode: "live", payments: { ok: true }, subscriptions: { ok: false } });
     expect(check.subscriptions.message).toMatch(/not enabled .* Live mode/);
 
+    // Orders fine, Subscriptions 401 (the live account in November 2026): not enabled.
+    rp.listRecent.mockImplementation(async (entity: "orders" | "subscriptions") => {
+      if (entity === "subscriptions") throw new RazorpayError("Unauthorized", 401);
+      return { count: 0 };
+    });
+    expect((await checkRazorpay(deps)).subscriptions.message).toMatch(/not enabled/);
+
+    // Both refused: the keys are wrong.
     rp.listRecent.mockRejectedValue(new RazorpayError("Authentication failed", 401));
-    expect((await checkRazorpay(deps)).payments).toMatchObject({ ok: false, message: expect.stringMatching(/rejected the keys/) });
+    const rejected = await checkRazorpay(deps);
+    expect(rejected.payments).toMatchObject({ ok: false, message: expect.stringMatching(/rejected the keys/) });
+    expect(rejected.subscriptions).toMatchObject({ ok: false, message: "Razorpay rejected the keys." });
 
     delete process.env.RAZORPAY_KEY_ID;
     expect(await checkRazorpay(deps)).toMatchObject({ mode: null, payments: { ok: false }, subscriptions: { ok: false } });

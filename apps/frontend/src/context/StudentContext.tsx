@@ -87,6 +87,11 @@ interface StudentContextType {
    * screen to it. Resolves false when the server refused.
    */
   switchGrade: (grade: string) => Promise<boolean>;
+  /**
+   * Reloads XP, gems and streak from the server. Call it after anything the
+   * server rewards (a quiz, a claimed mission), so the header shows the total.
+   */
+  refreshProfile: () => Promise<void>;
   curriculum: Curriculum | null;
   activeLessonId: string;
   activeLessonData: CurriculumTopic | null;
@@ -289,6 +294,18 @@ export const StudentProvider = ({ children }: { children: ReactNode }) => {
     [applyProfile]
   );
 
+  const refreshProfile = useCallback(async () => {
+    if (!owner) return;
+    try {
+      const res = await apiFetch("/api/student/me", { cache: "no-store" });
+      const json = res.ok ? await res.json() : null;
+      // Another account signed in elsewhere is the session guard's business.
+      if (json?.success && json.data?.userId === owner) applyProfile(json.data);
+    } catch {
+      // Offline for now: the next reward or return to the tab tries again.
+    }
+  }, [owner, applyProfile]);
+
   // An administrator can change the student's grade while this tab is open.
   // Look again when the student comes back to it, so the new grade reaches
   // every screen without a reload.
@@ -299,14 +316,7 @@ export const StudentProvider = ({ children }: { children: ReactNode }) => {
     const recheck = async () => {
       if (document.visibilityState !== "visible" || Date.now() - lastCheck < PROFILE_RECHECK_MS) return;
       lastCheck = Date.now();
-      try {
-        const res = await apiFetch("/api/student/me", { cache: "no-store" });
-        const json = res.ok ? await res.json() : null;
-        // Another account signed in elsewhere is the session guard's business.
-        if (json?.success && json.data?.userId === owner) applyProfile(json.data);
-      } catch {
-        // Offline for now: the next return to the tab tries again.
-      }
+      await refreshProfile();
     };
 
     document.addEventListener("visibilitychange", recheck);
@@ -315,7 +325,7 @@ export const StudentProvider = ({ children }: { children: ReactNode }) => {
       document.removeEventListener("visibilitychange", recheck);
       window.removeEventListener("focus", recheck);
     };
-  }, [owner, profileFailed, applyProfile]);
+  }, [owner, profileFailed, refreshProfile]);
 
   // Load the grade's curriculum. The API serves what the editor saved
   // (/api/student/curriculum). The copy bundled at build time comes from the
@@ -473,7 +483,19 @@ export const StudentProvider = ({ children }: { children: ReactNode }) => {
           xpReward,
           gemsReward,
         }),
-      }).catch((err) => console.error("Failed to post completed activity", err));
+      })
+        .then(async (res) => {
+          // The server decides the reward (the notification shows its amount),
+          // so the header takes the server's totals, not the guess added above.
+          const json = await res.json().catch(() => null);
+          if (json?.success && typeof json.data?.xpTotal === "number") {
+            setXpPoints(json.data.xpTotal);
+            if (typeof json.data.gemsTotal === "number") setLearningGems(json.data.gemsTotal);
+          } else {
+            void refreshProfile();
+          }
+        })
+        .catch((err) => console.error("Failed to post completed activity", err));
 
       return updated;
     });
@@ -522,6 +544,7 @@ export const StudentProvider = ({ children }: { children: ReactNode }) => {
         applyProfile,
         fullAccess,
         switchGrade,
+        refreshProfile,
         curriculum,
         activeLessonId,
         activeLessonData,

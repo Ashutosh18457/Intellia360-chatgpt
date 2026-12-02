@@ -443,7 +443,7 @@ function SmartPracticeCard({ nextQuiz }: { nextQuiz: NextQuizPreview }) {
       </div>
       <Link href={nextQuiz.href} className={styles.primaryButton} style={{ width: "100%" }}>
         <Zap size={15} aria-hidden />
-        {nextQuiz.kind === "diagnostic" ? "Start placement quiz" : "Start smart practice"}
+        {nextQuiz.kind === "diagnostic" ? "Start quiz" : "Start smart practice"}
       </Link>
     </section>
   );
@@ -712,7 +712,7 @@ export default function AdaptiveDashboard() {
           <div className={styles.headerActions}>
             <Link href={nextQuiz?.href ?? "/student/quiz/adaptive"} className={styles.primaryButton}>
               <Zap size={15} aria-hidden />
-              {data?.status === "insufficient-data" ? "Start placement quiz" : "Start smart practice"}
+              {data?.status === "insufficient-data" ? "Start quiz" : "Start smart practice"}
             </Link>
           </div>
         )}
@@ -760,13 +760,13 @@ export default function AdaptiveDashboard() {
                   <p className={styles.noticeTitle}>Let&apos;s find your starting point</p>
                   <p className={styles.noticeText}>
                     We need a few more answers before we can personalise your path (
-                    {plural(data.summary.totalResponses, "answer")} so far). A 5-question placement quiz, from easy to
-                    hard, is all it takes.
+                    {plural(data.summary.totalResponses, "answer")} so far). A 5-question quiz, from easy to hard, is
+                    all it takes.
                   </p>
                 </div>
               </div>
               <Link href="/student/quiz/adaptive" className={styles.primaryButton}>
-                Take the placement quiz <ArrowRight size={15} aria-hidden />
+                Start quiz <ArrowRight size={15} aria-hidden />
               </Link>
             </div>
           )}

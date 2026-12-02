@@ -10,6 +10,7 @@ import {
 import { useParams, useRouter } from "next/navigation";
 import "./quiz.css";
 import { apiFetch } from "@/lib/api";
+import { useStudentContext } from "@/context/StudentContext";
 
 type QuizOption = {
   id: string;
@@ -131,6 +132,7 @@ function normalizeTopic(topic?: string): string {
 export default function StudentQuizPage() {
   const params = useParams<Record<string, string | string[] | undefined>>();
   const router = useRouter();
+  const { refreshProfile } = useStudentContext();
 
   const routeQuizId = getQuizRouteId(params);
 
@@ -549,6 +551,7 @@ export default function StudentQuizPage() {
           synced: true,
         });
         setQuizState("completed");
+        void refreshProfile();
         return;
       }
 
@@ -578,6 +581,7 @@ export default function StudentQuizPage() {
             synced: true,
           });
           setQuizState("completed");
+          void refreshProfile();
           return;
         }
       }

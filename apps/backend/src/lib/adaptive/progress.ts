@@ -224,7 +224,7 @@ export function describeQuiz(
   if (quizId === "adaptive") {
     return focusSkill
       ? { kind: "smart", title: `Smart practice · ${skillLabel(focusSkill)}` }
-      : { kind: "placement", title: "Placement quiz" };
+      : { kind: "placement", title: "Quick quiz" };
   }
   if (quizId.startsWith("adaptive-")) {
     return { kind: "topic", title: `${skillLabel(quizId.slice("adaptive-".length))} practice` };
@@ -343,7 +343,7 @@ export function previewNextQuiz(skills: SkillState[]): NextQuizPreview | null {
   const focusSkillLabel = plan.focusSkill ? skillLabel(plan.focusSkill) : null;
   return {
     kind: plan.kind === "diagnostic" ? "diagnostic" : "focused",
-    title: plan.kind === "diagnostic" ? "Placement quiz" : `Smart practice · ${focusSkillLabel ?? "Mixed topics"}`,
+    title: plan.kind === "diagnostic" ? "Quick quiz" : `Smart practice · ${focusSkillLabel ?? "Mixed topics"}`,
     reason: plan.reason,
     focusSkill: plan.focusSkill,
     focusSkillLabel,

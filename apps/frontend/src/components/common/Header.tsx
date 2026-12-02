@@ -78,7 +78,7 @@ export default function Header() {
           🔥 Streak
           💎 Gems
           ⭐ XP
-          🔔 Notification
+          🔔 Notifications
           👤 Profile
       ═════════════════════════════════════════════ */}
 

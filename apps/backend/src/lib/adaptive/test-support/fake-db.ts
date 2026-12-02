@@ -23,6 +23,7 @@ const COMPOUND_KEYS: Record<string, string[]> = {
   userId_lessonId: ["userId", "lessonId"],
   userId_dateKey: ["userId", "dateKey"],
   userId_feature_periodKey: ["userId", "feature", "periodKey"],
+  userId_missionId: ["userId", "missionId"],
 };
 
 /** Unique constraints the fake enforces on create. */
@@ -38,6 +39,7 @@ const UNIQUE: Record<string, string[][]> = {
   familyLinkCode: [["codeHash"]],
   billingSettings: [["id"]],
   billingProfile: [["userId"]],
+  missionProgress: [["userId", "missionId"]],
 };
 
 /** Schema defaults, evaluated per create like Prisma's `@default(now())`. */

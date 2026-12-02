@@ -5,22 +5,58 @@
  *
  * Without the add-on the learner sees what it is, its price in their currency
  * and a way to buy it. With it (or while billing is switched off) the section
- * opens. The API checks the same thing: GET /api/student/intelliaplay answers
- * 402 without the add-on, and game routes added here use requireIntelliaPlay().
+ * opens on the games, each played inside the page. The API checks the same
+ * thing: GET /api/student/intelliaplay answers 402 without the add-on.
+ *
+ * ?game=<slug> opens one game straight away (the public page's "Sign in to play").
  */
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { defaultPlan } from "@intellia360/shared/billing/plans";
 import { formatMoney } from "@intellia360/shared/billing/currencies";
 import { apiFetch } from "@/lib/api";
 import { planTotal, viewerLocale } from "@/lib/billing";
 import { useCatalog } from "@/components/billing/useCatalog";
+import { findGame, gameImage, gameUrl, INTELLIAPLAY_GAMES, type IntelliaPlayGame } from "@/lib/intelliaplay-games";
 import styles from "./intelliaplay.module.css";
 
 type Gate = { state: "loading" } | { state: "open"; endsAt: string | null; billingEnabled: boolean } | { state: "locked" } | { state: "error" };
 
+/** Reports ?game= (its own component: useSearchParams needs a Suspense boundary). */
+function GameParam({ onGame }: { onGame: (game: IntelliaPlayGame) => void }) {
+  const game = findGame(useSearchParams().get("game"));
+  useEffect(() => {
+    if (game) onGame(game);
+  }, [game, onGame]);
+  return null;
+}
+
+function GamePlayer({ game, onClose }: { game: IntelliaPlayGame; onClose: () => void }) {
+  return (
+    <section className={styles.player} aria-label={game.name}>
+      <div className={styles.playerBar}>
+        <button type="button" className={styles.secondary} onClick={onClose}>
+          ← All games
+        </button>
+        <h2 className={styles.cardTitle}>{game.name}</h2>
+      </div>
+      <iframe
+        key={game.slug}
+        className={styles.playerFrame}
+        src={gameUrl(game.slug)}
+        title={game.name}
+        allow="fullscreen; gamepad; autoplay"
+        allowFullScreen
+        referrerPolicy="strict-origin-when-cross-origin"
+      />
+    </section>
+  );
+}
+
 export default function IntelliaPlaySectionPage() {
   const [gate, setGate] = useState<Gate>({ state: "loading" });
+  const [playing, setPlaying] = useState<IntelliaPlayGame | null>(null);
   const { catalog } = useCatalog();
 
   useEffect(() => {
@@ -47,6 +83,10 @@ export default function IntelliaPlaySectionPage() {
 
   return (
     <div className={styles.page}>
+      <Suspense fallback={null}>
+        <GameParam onGame={setPlaying} />
+      </Suspense>
+
       <section className={styles.hero}>
         <span className={styles.eyebrow}>🎮 IntelliaPlay</span>
         <h1 className={styles.title}>IntelliaPlay</h1>
@@ -64,8 +104,8 @@ export default function IntelliaPlaySectionPage() {
           <div className={styles.lockIcon} aria-hidden="true">🔒</div>
           <h2 id="play-locked-title" className={styles.cardTitle}>IntelliaPlay is an add-on</h2>
           <p className={styles.muted}>
-            It isn&apos;t part of Free, Core, Plus or Ultra. Get it on its own or alongside any membership, for
-            yourself or for each child you choose.
+            It isn&apos;t part of the Plus or Ultra memberships. Get it on its own or alongside any membership,
+            for yourself or for each child you choose.
           </p>
           {!catalog?.country && (
             <p className={styles.muted}>Choose your country on the membership page to see the price.</p>
@@ -87,20 +127,28 @@ export default function IntelliaPlaySectionPage() {
         </section>
       )}
 
-      {gate.state === "open" && (
+      {gate.state === "open" && playing && <GamePlayer game={playing} onClose={() => setPlaying(null)} />}
+
+      {gate.state === "open" && !playing && (
         <section className={styles.openCard} aria-labelledby="play-open-title">
-          <h2 id="play-open-title" className={styles.cardTitle}>Welcome to IntelliaPlay</h2>
+          <h2 id="play-open-title" className={styles.cardTitle}>Choose a game</h2>
           {gate.billingEnabled && gate.endsAt && (
             <p className={styles.muted}>Your IntelliaPlay access runs until {new Date(gate.endsAt).toLocaleDateString(viewerLocale())}.</p>
           )}
-          <div className={styles.empty}>
-            <div aria-hidden="true" className={styles.emptyIcon}>🕹️</div>
-            <p className={styles.emptyTitle}>IntelliaPlay games will appear here</p>
-            <p className={styles.muted}>
-              New IntelliaPlay challenges are added to this section as they are released. Until then, keep earning XP
-              in your <Link href="/student/quiz">quizzes</Link> and the <Link href="/student/daily-quiz">Daily Quiz</Link>.
-            </p>
-          </div>
+          <ul className={styles.games}>
+            {INTELLIAPLAY_GAMES.map((game) => (
+              <li key={game.slug}>
+                <button type="button" className={styles.gameCard} onClick={() => setPlaying(game)}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- hosted on the games site */}
+                  <img src={gameImage(game.slug)} alt="" loading="lazy" />
+                  <span className={styles.gameTopic}>{game.topic}</span>
+                  <span className={styles.gameName}>{game.name}</span>
+                  <span className={styles.gameBlurb}>{game.blurb}</span>
+                  <span className={styles.gamePlay}>Play now →</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
     </div>

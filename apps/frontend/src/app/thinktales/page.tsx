@@ -539,11 +539,11 @@ export default function ThinkTalesPage() {
                                             </div>
                                         </div>
 
-                                        {/* ACTION LINK */}
-                                        <Link href="/login" className="story-launch-btn">
-                                            Launch Story Quest
-                                            <span>→</span>
-                                        </Link>
+                                        {/* No playable story pages yet: say so rather than
+                                            sending learners through sign-in to nowhere. */}
+                                        <span className="story-launch-btn is-soon" aria-disabled="true">
+                                            Story quest coming soon
+                                        </span>
                                     </div>
                                 </article>
                             ))}

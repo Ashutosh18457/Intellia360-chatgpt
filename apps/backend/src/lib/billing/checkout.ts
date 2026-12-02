@@ -377,7 +377,8 @@ export async function startCheckout(deps: BillingDeps, payer: Payer, req: Checko
   } catch (err) {
     if (err instanceof RazorpayError) {
       console.error("[billing/checkout] Razorpay refused:", err.status, err.code, err.message);
-      if (isSubscriptionsDisabled(err)) {
+      // A refused order is never about Subscriptions.
+      if (req.mode === "AUTO_RENEW" && isSubscriptionsDisabled(err)) {
         throw new BillingError(
           `Plans that renew automatically, and the free trial, can't be started yet. Choose "Pay once" to buy now.`,
           503

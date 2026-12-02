@@ -7,6 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 import "@/styles/profile.css";
 import { apiFetch } from "@/lib/api";
 import { gradeLabel, STUDENT_GRADE_OPTIONS } from "@intellia360/shared/content/grades";
+import PasswordInput from "@/components/common/PasswordInput";
 
 // ─── Badges Master Catalogue ──────────────────────────────────────────────────
 
@@ -317,12 +318,19 @@ export default function StudentProfilePage() {
       return;
     }
 
-    if (newPassword.length < 8) {
-      setPasswordMsg({
-        type: "error",
-        text: "Password must be at least 8 characters",
-      });
-
+    // The same rules as sign-up (PasswordSchema on the server).
+    const weakness =
+      newPassword.length < 8
+        ? "Password must be at least 8 characters"
+        : !/[A-Za-z]/.test(newPassword)
+          ? "Password must contain at least one letter"
+          : !/[0-9]/.test(newPassword)
+            ? "Password must contain at least one number"
+            : !/[^A-Za-z0-9]/.test(newPassword)
+              ? "Password must contain at least one special character, such as ! or @"
+              : null;
+    if (weakness) {
+      setPasswordMsg({ type: "error", text: weakness });
       return;
     }
 
@@ -1357,8 +1365,8 @@ export default function StudentProfilePage() {
                     Current Password
                   </label>
 
-                  <input
-                    type="password"
+                  <PasswordInput
+                    autoComplete="current-password"
                     className="sp-form-input"
                     value={currentPassword}
                     onChange={(e) =>
@@ -1375,11 +1383,11 @@ export default function StudentProfilePage() {
                 <div className="sp-form-group">
 
                   <label className="sp-form-label">
-                    New Password (Min 8 chars)
+                    New Password (8+ characters, with a number and a symbol)
                   </label>
 
-                  <input
-                    type="password"
+                  <PasswordInput
+                    autoComplete="new-password"
                     className="sp-form-input"
                     value={newPassword}
                     onChange={(e) =>
@@ -1400,8 +1408,8 @@ export default function StudentProfilePage() {
                     Confirm New Password
                   </label>
 
-                  <input
-                    type="password"
+                  <PasswordInput
+                    autoComplete="new-password"
                     className="sp-form-input"
                     value={confirmPassword}
                     onChange={(e) =>

@@ -133,6 +133,7 @@ export async function POST(request: NextRequest) {
           correctAnswers: result.correctAnswers,
           totalQuestions: result.totalQuestions,
           xpEarned,
+          review: result.review,
         },
       },
       { status: 201 }

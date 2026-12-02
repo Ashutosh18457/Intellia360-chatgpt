@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { useRouteParams } from "@/lib/route-params";
 import "../../quiz/quiz.css";
 import { apiFetch } from "@/lib/api";
+import { useStudentContext } from "@/context/StudentContext";
 import type {
   QuizAdaptation,
   QuizSubmitResult,
@@ -239,6 +240,7 @@ function CloseIcon() {
 export default function StudentQuizPage() {
   const params = useRouteParams<"id">("/student/quiz/:id");
   const router = useRouter();
+  const { refreshProfile, completeActivity } = useStudentContext();
 
   const quizId = params.id;
 
@@ -444,6 +446,12 @@ export default function StudentQuizPage() {
 
       setResult(payload.data);
       setQuizState("completed");
+      // A lesson's practice quiz is that lesson's practice: it completes the lesson.
+      if (quiz.id.startsWith("practice-") && payload.data.lessonId) {
+        completeActivity(payload.data.lessonId, "practice", 0, 0);
+      }
+      // The server added the XP: show the new total in the header.
+      void refreshProfile();
     } catch (error) {
       console.error("[student/quiz] submit error:", error);
 
@@ -761,7 +769,7 @@ export default function StudentQuizPage() {
             <span>
               <strong>
                 {quiz.adaptation.kind === "diagnostic"
-                  ? "Placement quiz"
+                  ? "Quick quiz"
                   : `Focus: ${quiz.adaptation.focusSkillLabel ?? "Mixed topics"}`}
               </strong>
               {quiz.adaptation.kind !== "diagnostic" && <> · Level: {quiz.adaptation.targetDifficulty}</>}
@@ -839,7 +847,7 @@ export default function StudentQuizPage() {
                     </span>
 
                     <span className="option-check">
-                      {isSelected && <CheckIcon />}
+                      {isSelected && <span className="quiz-option-chosen" aria-hidden="true">●</span>}
                     </span>
                   </button>
                 );

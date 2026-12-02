@@ -25,10 +25,13 @@ export class RazorpayError extends Error {
 /**
  * Razorpay's answer on the plans and subscriptions endpoints when the
  * Subscriptions product isn't enabled for the account in this mode (Test and
- * Live are enabled separately).
+ * Live are enabled separately): "The requested URL was not found on the
+ * server", or, on the live site in November 2026, 401 "Unauthorized" while the
+ * same keys created orders. Only meaningful for those endpoints: a 401 there
+ * can also mean wrong keys, which the order endpoint tells apart.
  */
 export function isSubscriptionsDisabled(err: unknown): boolean {
-  return err instanceof RazorpayError && /requested URL was not found/i.test(err.message);
+  return err instanceof RazorpayError && (err.status === 401 || /requested URL was not found/i.test(err.message));
 }
 
 /** Razorpay's answer to an id it doesn't know, such as a plan made with other keys. */

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import SiteHeader from "@/components/common/SiteHeader";
 import SiteFooter from "@/components/common/SiteFooter";
+import { gameImage, INTELLIAPLAY_GAMES } from "@/lib/intelliaplay-games";
 import "@/styles/site-pages.css";
 
 export const metadata: Metadata = {
@@ -92,23 +93,31 @@ export default function IntelliaPlayPage() {
         </div>
       </section>
 
-      {/* INTELLIA GAMES */}
-      <section
-        className="intelliaplay-games-section"
-        id="game-modes"
-        aria-label="Intellia Games"
-      >
-        <iframe
-          className="intelliaplay-games-frame"
-          src="https://intellia-games.vercel.app/#games"
-          title="Intellia Games"
-          loading="eager"
-          allow="fullscreen; gamepad"
-          allowFullScreen
-          scrolling="no"
-          referrerPolicy="strict-origin-when-cross-origin"
-        />
-      
+      {/* INTELLIA GAMES: shown here, played in the student portal (IntelliaPlay add-on). */}
+      <section className="intelliaplay-games-section" id="game-modes" aria-labelledby="games-title">
+        <div className="intelliaplay-games-head">
+          <h2 id="games-title">Choose your next adventure</h2>
+          <p>Ten games, played inside your Intellia360 account. Sign in to play.</p>
+        </div>
+        <ul className="intelliaplay-games-grid">
+          {INTELLIAPLAY_GAMES.map((game) => (
+            <li key={game.slug} className="intelliaplay-game-card">
+              {/* eslint-disable-next-line @next/next/no-img-element -- hosted on the games site */}
+              <img src={gameImage(game.slug)} alt="" loading="lazy" />
+              <div className="intelliaplay-game-body">
+                <span className="intelliaplay-game-topic">{game.topic}</span>
+                <h3>{game.name}</h3>
+                <p>{game.blurb}</p>
+                <Link
+                  href={`/login?next=${encodeURIComponent(`/student/intelliaplay?game=${game.slug}`)}`}
+                  className="intelliaplay-game-play"
+                >
+                  Sign in to play →
+                </Link>
+              </div>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <SiteFooter />

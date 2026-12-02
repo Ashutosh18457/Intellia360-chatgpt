@@ -11,8 +11,9 @@ import { useRouter } from "next/navigation";
 
 import { useAuth } from "@/context/AuthContext";
 import { postLoginPath } from "@intellia360/shared/auth/roles";
-import type { AuthUser } from "@intellia360/shared/types/auth";
-import { apiFetch } from "@/lib/api";
+import { isStudentGrade } from "@intellia360/shared/content/grades";
+import { OPEN_GRADE_PARAM } from "@/components/student/GradeSwitchOffer";
+import GoogleSignIn, { googleSignInConfigured } from "@/components/auth/GoogleSignIn";
 
 import "./login.css";
 
@@ -126,83 +127,25 @@ function ArrowIcon() {
   );
 }
 
-function GoogleIcon() {
-  return (
-    <svg className="social-icon" viewBox="0 0 48 48" aria-hidden="true">
-      <path
-        fill="#EA4335"
-        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
-      />
-      <path
-        fill="#4285F4"
-        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
-      />
-      <path
-        fill="#34A853"
-        d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
-      />
-    </svg>
-  );
-}
-
-function MicrosoftIcon() {
-  return (
-    <svg className="social-icon" viewBox="0 0 21 21" aria-hidden="true">
-      <rect x="1" y="1" width="9" height="9" fill="#f25022" />
-      <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
-      <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
-      <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
-    </svg>
-  );
-}
-
-function AppleIcon() {
-  return (
-    <svg
-      className="social-icon apple-icon"
-      viewBox="0 0 814 1000"
-      fill="currentColor"
-      aria-hidden="true"
-    >
-      <path d="M788.1 340.9c-5.8 4.5-108.2 62.2-108.2 190.5 0 148.4 130.3 200.9 134.2 202.2-.6 3.2-20.7 71.9-68.7 141.9-42.8 61.6-87.5 123.1-155.5 123.1s-85.5-39.5-164-39.5c-76 0-103.7 40.8-165.9 40.8s-105-57.8-155.5-127.4C46 426.8 0 290.9 0 165.1 0 75.3 50.7 11 150.7 11c72.5 0 120.7 47.8 163.3 47.8 40.5 0 103.5-51 185.5-51 28.3 0 130 2.6 198.3 99.2zm-234-181.5c31.1-36.9 53.1-88.1 53.1-139.3 0-7.1-.6-14.3-1.9-20.1-50.6 1.9-110.8 33.7-147.1 75.8-28.5 32.4-55.1 83.6-55.1 135.5 0 7.8 1.3 15.6 1.9 18.1 3.2.6 8.4 1.3 13.6 1.3 45.4 0 102.5-30.4 135.5-71.3z" />
-    </svg>
-  );
-}
-
-/* =========================================================
-   GOOGLE TYPES
-   ========================================================= */
-
-declare global {
-  interface Window {
-    google?: {
-      accounts: {
-        id: {
-          initialize(config: {
-            client_id: string;
-            callback: (r: { credential: string }) => void;
-          }): void;
-
-          renderButton(el: HTMLElement, opts: object): void;
-
-          prompt(): void;
-        };
-      };
-    };
-  }
-}
-
 /* =========================================================
    NEXT PARAM HELPER
    ========================================================= */
 
 function readNextParam(): string | null {
   if (typeof window === "undefined") return null;
-  return new URLSearchParams(window.location.search).get("next");
+  const params = new URLSearchParams(window.location.search);
+  const next = params.get("next");
+  if (next) return next;
+  // A grade card on /courses (?grade=grade3): open the courses, offering that grade.
+  const grade = params.get("grade");
+  return isStudentGrade(grade) ? `/student/courses?${OPEN_GRADE_PARAM}=${grade}` : null;
+}
+
+/** Create Account keeps the grade the visitor chose on /courses. */
+function registerHref(): string {
+  if (typeof window === "undefined") return "/register";
+  const grade = new URLSearchParams(window.location.search).get("grade");
+  return isStudentGrade(grade) ? `/register?grade=${grade}` : "/register";
 }
 
 /* =========================================================
@@ -210,7 +153,7 @@ function readNextParam(): string | null {
    ========================================================= */
 
 export default function LoginPage() {
-  const { login, completeLogin, status, user } = useAuth();
+  const { login, status, user } = useAuth();
   const router = useRouter();
 
   const [emailOrUsername, setEmailOrUsername] = useState("");
@@ -219,7 +162,6 @@ export default function LoginPage() {
   const [rememberMe, setRememberMe] = useState(false);
 
   const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
 
   const [error, setError] = useState("");
   const [unverified, setUnverified] = useState(false);
@@ -236,7 +178,6 @@ export default function LoginPage() {
   const [easterEggMessage, setEasterEggMessage] = useState<string | null>(null);
   const [floatingScoreId, setFloatingScoreId] = useState<number | null>(null);
 
-  const googleBtnRef = useRef<HTMLDivElement>(null);
   const signingInHere = useRef(false);
   const easterEggTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -278,98 +219,15 @@ export default function LoginPage() {
      GOOGLE LOGIN
      ========================================================= */
 
-  const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+  const onGoogleStart = useCallback(() => {
+    signingInHere.current = true;
+    setError("");
+  }, []);
 
-  const handleGoogleCredential = useCallback(
-    async (response: { credential: string }) => {
-      setGoogleLoading(true);
-      setError("");
-
-      signingInHere.current = true;
-
-      try {
-        // apiFetch: the API is a separate origin (NEXT_PUBLIC_API_URL) and the
-        // session cookie must be sent with the request.
-        const res = await apiFetch("/api/auth/google", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            credential: response.credential,
-          }),
-        });
-
-        const json = await res.json();
-
-        if (json.success && json.data) {
-          // Same path as a password sign-in: the session is recorded in
-          // AuthContext (so the console shows the real account, not a
-          // placeholder) and the role lands on its own dashboard.
-          completeLogin(json.data as AuthUser, readNextParam());
-        } else {
-          signingInHere.current = false;
-          setError(json.message ?? "Google sign-in failed.");
-        }
-      } catch {
-        signingInHere.current = false;
-        setError("Google sign-in failed. Please try again.");
-      } finally {
-        setGoogleLoading(false);
-      }
-    },
-    [completeLogin]
-  );
-
-  useEffect(() => {
-    if (!googleClientId) return;
-
-    const scriptId = "google-gsi";
-
-    if (document.getElementById(scriptId)) {
-      if (window.google) {
-        window.google.accounts.id.initialize({
-          client_id: googleClientId,
-          callback: handleGoogleCredential,
-        });
-
-        if (googleBtnRef.current) {
-          window.google.accounts.id.renderButton(googleBtnRef.current, {
-            theme: "outline",
-            size: "large",
-            text: "signin_with",
-            width: 260,
-          });
-        }
-      }
-      return;
-    }
-
-    const script = document.createElement("script");
-    script.id = scriptId;
-    script.src = "https://accounts.google.com/gsi/client";
-    script.async = true;
-
-    script.onload = () => {
-      if (!window.google) return;
-
-      window.google.accounts.id.initialize({
-        client_id: googleClientId,
-        callback: handleGoogleCredential,
-      });
-
-      if (googleBtnRef.current) {
-        window.google.accounts.id.renderButton(googleBtnRef.current, {
-          theme: "outline",
-          size: "large",
-          text: "signin_with",
-          width: 260,
-        });
-      }
-    };
-
-    document.body.appendChild(script);
-  }, [googleClientId, handleGoogleCredential]);
+  const onGoogleError = useCallback((message: string) => {
+    signingInHere.current = false;
+    setError(message);
+  }, []);
 
   /* =========================================================
      LOGIN SUBMISSION
@@ -568,7 +426,7 @@ export default function LoginPage() {
           {/* Showcase Quote Footer */}
           <div className="showcase-footer-quote">
             <p className="quote-text">
-              "Transforming curiosity into technical excellence every day."
+              &ldquo;Transforming curiosity into technical excellence every day.&rdquo;
             </p>
             <span className="quote-author">— Intellia360 Academic Council</span>
           </div>
@@ -711,47 +569,31 @@ export default function LoginPage() {
                 {loading && <span className="login-loader" />}
               </button>
 
-              {/* DIVIDER */}
-              <div className="auth-divider">
-                <span>OR CONTINUE WITH</span>
-              </div>
-
-              {/* SOCIAL LOGIN (ALL 3 IN ONE ROW ON DESKTOP) */}
-              <div className="auth-social-row">
-                {googleClientId ? (
-                  <div className="google-wrap">
-                    <div ref={googleBtnRef} className="google-btn-slot" />
-                    {googleLoading && (
-                      <p className="social-status-text">Connecting Google...</p>
-                    )}
+              {/* Google is the only other way in; hidden until it is configured. */}
+              {googleSignInConfigured && (
+                <>
+                  <div className="auth-divider">
+                    <span>OR CONTINUE WITH</span>
                   </div>
-                ) : (
-                  <button
-                    type="button"
-                    className="auth-social-btn"
-                    disabled
-                    title="Google sign-in is configuring"
-                  >
-                    <GoogleIcon />
-                    <span>Google</span>
-                  </button>
-                )}
-
-                <button type="button" className="auth-social-btn">
-                  <MicrosoftIcon />
-                  <span>Microsoft</span>
-                </button>
-
-                <button type="button" className="auth-social-btn">
-                  <AppleIcon />
-                  <span>Apple</span>
-                </button>
-              </div>
+                  <div className="auth-social-row">
+                    <GoogleSignIn next={readNextParam()} onStart={onGoogleStart} onError={onGoogleError} />
+                  </div>
+                </>
+              )}
 
               {/* FOOTER SWITCH */}
               <p className="auth-footer-switch">
-                Don't have an account?{" "}
-                <Link href="/register" className="auth-create-link">
+                Don&apos;t have an account?{" "}
+                <Link
+                  href="/register"
+                  className="auth-create-link"
+                  onClick={(event) => {
+                    const href = registerHref();
+                    if (href === "/register") return;
+                    event.preventDefault();
+                    router.push(href);
+                  }}
+                >
                   Create Account
                 </Link>
               </p>

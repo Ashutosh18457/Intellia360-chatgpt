@@ -34,6 +34,7 @@ import {
 import type { StudentLessonTest } from "@intellia360/shared/types/api/lesson-resources";
 import type { QuizReviewItem, QuizSubmitResult } from "@intellia360/shared/types/api/adaptive-learning";
 import { apiFetch } from "@/lib/api";
+import { useStudentContext } from "@/context/StudentContext";
 import "@/app/student/quiz/quiz.css";
 
 type TestQuestion = {
@@ -106,6 +107,7 @@ function RevisitLinks({ lessonId, grade, revisit }: { lessonId: string; grade: s
 }
 
 export default function LessonTest({ lessonId, grade, lessonTitle, test, revisit }: LessonTestProps) {
+  const { refreshProfile, completeActivity } = useStudentContext();
   const [phase, setPhase] = useState<Phase>("intro");
   const [served, setServed] = useState<ServedTest | null>(null);
   const [current, setCurrent] = useState(0);
@@ -184,6 +186,10 @@ export default function LessonTest({ lessonId, grade, lessonTitle, test, revisit
         }));
       }
       setPhase("completed");
+      // Handing in the lesson's test is its practice: it completes the lesson.
+      completeActivity(lessonId, "practice", 0, 0);
+      // The server added the XP: show the new total in the header.
+      void refreshProfile();
     } catch (error) {
       console.error("[lesson-test] submit error:", error);
       setSubmitError(error instanceof Error ? error.message : "Your answers could not be submitted.");
