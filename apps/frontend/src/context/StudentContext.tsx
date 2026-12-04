@@ -57,6 +57,8 @@ interface StudentContextType {
    */
   gradeReady: boolean;
   setCurrentGrade: (grade: string) => void;
+  /** Like setCurrentGrade but awaitable and returns true on success. */
+  switchGrade: (grade: string) => Promise<boolean>;
   curriculum: Curriculum | null;
   activeLessonId: string;
   activeLessonData: CurriculumTopic | null;
@@ -280,6 +282,21 @@ export const StudentProvider = ({ children }: { children: ReactNode }) => {
     }).catch((err) => console.error("Failed to update student grade on backend", err));
   };
 
+  const switchGrade = async (grade: string): Promise<boolean> => {
+    try {
+      await apiFetch("/api/student/grade", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ grade }),
+      });
+      setCurrentGradeState(grade);
+      return true;
+    } catch (err) {
+      console.error("Failed to switch grade", err);
+      return false;
+    }
+  };
+
   const setActiveLessonId = (id: string) => {
     setActiveLessonIdState(id);
   };
@@ -390,6 +407,7 @@ export const StudentProvider = ({ children }: { children: ReactNode }) => {
         currentGrade,
         gradeReady,
         setCurrentGrade,
+        switchGrade,
         curriculum,
         activeLessonId,
         activeLessonData,
