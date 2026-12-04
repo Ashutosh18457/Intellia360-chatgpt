@@ -4,7 +4,7 @@
  */
 import { NextRequest } from "next/server";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
-import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { revokeGrant } from "@/lib/billing/admin";
 import { billingErrorResponse, ok } from "@/lib/billing/http";
 import { recordAudit } from "@/lib/audit";
@@ -16,7 +16,7 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   if (errorResponse) return errorResponse;
   const { id } = await params;
   try {
-    const grant = await revokeGrant(db, id, new Date());
+    const grant = await revokeGrant(billingDb, id, new Date());
     await recordAudit({
       actor: { userId: session.userId, email: session.email, role: session.role },
       action: "billing.grant.revoke",

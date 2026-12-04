@@ -11,18 +11,30 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { storeGradeExists, StoreError } from "@/lib/content/curriculum-store";
 import { listGradeLessons } from "@/lib/content/lesson-catalog";
 import { gradeLabel, STUDENT_GRADE_IDS } from "@intellia360/shared/content/grades";
-import type { AdminCurriculumGrade } from "@intellia360/shared/types/api/admin-curriculum";
+import type { AdminCurriculumGrade, AdminCurriculumLesson } from "@intellia360/shared/types/api/admin-curriculum";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
 async function readGrade(grade: string, students: number): Promise<AdminCurriculumGrade | null> {
   const base = { grade, title: gradeLabel(grade), students };
   try {
     if (!(await storeGradeExists(grade))) return null;
-    const lessons = await listGradeLessons(grade);
-    const chapters = new Set(lessons.map((l) => l.chapterId).filter(Boolean)).size;
+    const catalogLessons = await listGradeLessons(grade);
+    const chapters = new Set(catalogLessons.map((l) => l.chapterId).filter(Boolean)).size;
+
+    // Map CatalogLesson → AdminCurriculumLesson
+    const lessons: AdminCurriculumLesson[] = catalogLessons.map((l) => ({
+      id: l.id,
+      title: l.title,
+      chapterId: l.chapterId,
+      chapterTitle: l.chapterId ?? "",
+      locked: l.locked,
+      modules: [],
+    }));
+
     return { ...base, chapters, lessons };
   } catch (err) {
     // One broken curriculum file must not hide every other grade.

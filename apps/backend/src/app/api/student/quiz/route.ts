@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { requireStudentSession } from "@/lib/student/require-student-session";
 import { requireMembership } from "@/lib/billing/guards";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { listQuizzesForGrade } from "@/lib/student/practice-quiz";
 
 export interface StudentQuizListItem {

@@ -22,6 +22,7 @@ import { ALL_ROLES } from "@intellia360/shared/auth/roles";
 import { requireEmailVerification } from "@/lib/auth/verification-policy";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { notDeleted, hasRequestedRole, literalSearch } from "@/lib/db-filters";
 import { Role } from "@prisma/client";
 import type { Prisma } from "@prisma/client";

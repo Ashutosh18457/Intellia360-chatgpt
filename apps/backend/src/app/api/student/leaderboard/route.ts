@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { notDeleted } from "@/lib/db-filters";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 

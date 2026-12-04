@@ -7,7 +7,7 @@
  * worked out with familyDiscountPercent (packages/shared/src/billing/plans.ts).
  */
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { buildCatalog } from "@/lib/billing/catalog";
 import { billingErrorResponse } from "@/lib/billing/http";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
     const params = request.nextUrl.searchParams;
     const country = (params.get("country") ?? "").slice(0, 2);
     const currency = (params.get("currency") ?? "").slice(0, 3) || null;
-    const data = await buildCatalog(db, { country, currency });
+    const data = await buildCatalog(billingDb, { country, currency });
     return NextResponse.json<AuthResponse<BillingCatalog>>(
       { success: true, message: "OK", data },
       // Prices change rarely and only by an administrator's edit.

@@ -8,6 +8,7 @@ import { z } from "zod";
 import { requireStudentSession } from "@/lib/student/require-student-session";
 import { requireMembership } from "@/lib/billing/guards";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { claimMission, missionStatuses, MissionError, type MissionStatus } from "@/lib/student/missions";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 

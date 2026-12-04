@@ -17,6 +17,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { literalSearch } from "@/lib/db-filters";
 import type { Prisma } from "@prisma/client";
 

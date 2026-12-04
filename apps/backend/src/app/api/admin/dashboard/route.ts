@@ -13,7 +13,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { db } from "@/lib/db";
-import { formatMoney } from "@intellia360/shared/billing/currencies";
+import { billingDb } from "@/lib/billing/deps";
 import {
   countGradesAndLessons,
   countLessonsByGrade,
@@ -248,7 +248,7 @@ export async function GET(request: NextRequest) {
       take: 4,
     }),
     db.payment.findMany({
-      select: { id: true, payerName: true, amount: true, status: true, date: true, currency: true, amountMinor: true },
+      select: { id: true, payerName: true, amount: true, status: true, date: true },
       orderBy: { date: "desc" },
       take: 4,
     }),
@@ -479,11 +479,7 @@ export async function GET(request: NextRequest) {
       id: `payment-${p.id}`,
       kind: "payment" as const,
       title: `Payment ${p.status.toLowerCase()}`,
-      subtitle: `${p.payerName} · ${
-        p.currency && p.currency !== "INR" && p.amountMinor !== null
-          ? formatMoney(p.amountMinor, p.currency, "en-IN", { keepDecimals: true })
-          : `₹${p.amount.toLocaleString("en-IN")}`
-      }`,
+      subtitle: `${p.payerName} · ₹${p.amount.toLocaleString("en-IN")}`,
       at: p.date.toISOString(),
       href: "/admin/payments",
     })),

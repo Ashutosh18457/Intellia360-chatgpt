@@ -15,6 +15,7 @@ import { requireStudentSession } from "@/lib/student/require-student-session";
 import { requireMembership } from "@/lib/billing/guards";
 import { getDailyQuestions, todayKey } from "@/lib/streak/questions";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 import type { DailyQuestion } from "@/lib/streak/questions";
 

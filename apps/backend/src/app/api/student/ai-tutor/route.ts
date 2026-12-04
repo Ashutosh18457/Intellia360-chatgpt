@@ -7,7 +7,7 @@ import type { AiTutorResponse } from "@intellia360/shared/types/api/aiTutor";
 import { getTutorResponse, GroqError } from "@/lib/ai/groqProvider";
 import { loadLearnerState, studentGrade } from "@/lib/adaptive/service";
 import { buildTutorContext } from "@/lib/adaptive/tutor-context";
-import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { accessFor } from "@/lib/billing/guards";
 import { AI_TUTOR_FEATURE, consumeAllowance, dayKey, releaseAllowance } from "@/lib/billing/quota";
 
@@ -169,7 +169,7 @@ export async function POST(request: NextRequest) {
     feature: AI_TUTOR_FEATURE,
     periodKey: dayKey(new Date()),
   };
-  const spent = await consumeAllowance(db, { ...allowance, limit: limits.aiTutorPerDay });
+  const spent = await consumeAllowance(billingDb, { ...allowance, limit: limits.aiTutorPerDay });
 
   if (!spent.allowed) {
     const response: AiTutorResponse = {
@@ -253,7 +253,7 @@ export async function POST(request: NextRequest) {
       error
     );
 
-    await releaseAllowance(db, allowance).catch((err) =>
+    await releaseAllowance(billingDb, allowance).catch((err) =>
       console.error("[AI Tutor] could not return the question to the allowance:", err)
     );
 

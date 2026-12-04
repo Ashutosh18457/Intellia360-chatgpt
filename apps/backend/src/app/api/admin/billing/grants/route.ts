@@ -7,7 +7,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
-import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { adminGrants, createGrant, createGrantForAllLearners } from "@/lib/billing/admin";
 import { billingErrorResponse, ok, readJson, validationError } from "@/lib/billing/http";
 import { recordAudit } from "@/lib/audit";
@@ -31,7 +31,7 @@ export async function GET() {
   const { errorResponse } = await requireAdminSession();
   if (errorResponse) return errorResponse;
   try {
-    return ok(await adminGrants(db));
+    return ok(await adminGrants(billingDb));
   } catch (err) {
     return billingErrorResponse(err, "admin/billing/grants");
   }
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
 
   try {
     if ("allLearners" in parsed.data) {
-      const count = await createGrantForAllLearners(db, session, parsed.data, new Date());
+      const count = await createGrantForAllLearners(billingDb, session, parsed.data, new Date());
       await recordAudit({
         actor: { userId: session.userId, email: session.email, role: session.role },
         action: "billing.grant.create_all",
@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
       });
       return ok({ count }, `Access given to ${count} learner${count === 1 ? "" : "s"}`, 201);
     }
-    const grant = await createGrant(db, session, parsed.data, new Date());
+    const grant = await createGrant(billingDb, session, parsed.data, new Date());
     await recordAudit({
       actor: { userId: session.userId, email: session.email, role: session.role },
       action: "billing.grant.create",

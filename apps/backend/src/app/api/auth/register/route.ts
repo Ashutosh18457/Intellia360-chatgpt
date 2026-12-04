@@ -22,6 +22,7 @@ import { sendVerificationEmail } from "@/lib/auth/email";
 import { generateRawToken, hashToken, VERIFY_TOKEN_TTL_MS } from "@/lib/auth/token";
 import { checkRateLimit, rateLimitHeaders, getClientIp } from "@/lib/auth/rate-limit";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { signToken } from "@/lib/auth/jwt";
 import { setSessionCookie } from "@/lib/auth/session";
 import { requireEmailVerification } from "@/lib/auth/verification-policy";
