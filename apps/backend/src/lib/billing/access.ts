@@ -190,13 +190,15 @@ export async function membershipAccess(
   user: { userId: string; role: UserRole },
   now: Date
 ): Promise<MembershipAccess> {
-  const [enabled, plans, access, used] = await Promise.all([
+  const [enabled, plans, access, used, profile] = await Promise.all([
     salesOpen(db),
     readPlans(db),
     learnerAccess(db, user.userId, now),
     readAllowance(db, user.userId, AI_TUTOR_FEATURE, dayKey(now)),
+    db.studentProfile.findUnique({ where: { userId: user.userId }, select: { fullAccess: true } }),
   ]);
-  const open = !enabled || user.role === "ADMIN";
+  // fullAccess:true on a learner profile gives the same unrestricted access as ADMIN.
+  const open = !enabled || user.role === "ADMIN" || profile?.fullAccess === true;
 
   return {
     billingEnabled: enabled,

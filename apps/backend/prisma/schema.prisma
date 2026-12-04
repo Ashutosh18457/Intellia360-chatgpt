@@ -99,6 +99,8 @@ model StudentProfile {
   lastActiveDate DateTime?
   classId        String?
   class          ClassGroup? @relation(fields: [classId], references: [id])
+  /// Demo / staff accounts: bypass billing entirely (same as ADMIN, for learner roles).
+  fullAccess     Boolean     @default(false)
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
 

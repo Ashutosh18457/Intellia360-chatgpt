@@ -71,14 +71,19 @@ export async function GET(_req: NextRequest, { params }: Params) {
   );
 }
 
-// ── PATCH (name, or restore) ──────────────────────────────────────────────────
+// ── PATCH (name, restore, grade, fullAccess) ─────────────────────────────────
 const PatchSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters").optional(),
   /** Clears `deletedAt`, bringing a deactivated account back with its history. */
   restore: z.boolean().optional(),
-}).refine((v) => v.name !== undefined || v.restore !== undefined, {
-  message: "Provide a name to update or restore: true",
-});
+  /** Update the student's grade (learner accounts only). */
+  grade: z.string().optional(),
+  /** Grant or revoke full access (demo / staff bypass for billing). */
+  fullAccess: z.boolean().optional(),
+}).refine(
+  (v) => v.name !== undefined || v.restore !== undefined || v.grade !== undefined || v.fullAccess !== undefined,
+  { message: "Provide at least one of: name, restore, grade, fullAccess" }
+);
 
 export async function PATCH(req: NextRequest, { params }: Params) {
   const { session, errorResponse } = await requireAdminSession();
@@ -120,6 +125,26 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     select: { id: true, name: true, email: true, role: true, deletedAt: true },
   });
 
+  // Apply grade / fullAccess changes to StudentProfile if provided
+  if (result.data.grade !== undefined || result.data.fullAccess !== undefined) {
+    await db.studentProfile.upsert({
+      where: { userId },
+      create: {
+        userId,
+        grade: result.data.grade ?? "grade1",
+        fullAccess: result.data.fullAccess ?? false,
+        xpPoints: 0,
+        learningGems: 0,
+        streakDays: 1,
+        lastActiveDate: new Date(),
+      },
+      update: {
+        ...(result.data.grade !== undefined ? { grade: result.data.grade } : {}),
+        ...(result.data.fullAccess !== undefined ? { fullAccess: result.data.fullAccess } : {}),
+      },
+    });
+  }
+
   await recordAudit({
     actor: { userId: session.userId, email: session.email, role: session.role },
     action: result.data.restore ? "user.restore" : "user.update",
@@ -127,7 +152,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     entityId: userId,
     summary: result.data.restore
       ? `Restored deactivated account ${existing.email}`
-      : `Renamed ${existing.email} to "${updated.name}"`,
+      : `Updated ${existing.email}${result.data.fullAccess !== undefined ? ` fullAccess=${result.data.fullAccess}` : ""}${result.data.grade !== undefined ? ` grade=${result.data.grade}` : ""}${result.data.name !== undefined ? ` name="${result.data.name}"` : ""}`,
     before: { name: existing.name, deletedAt: existing.deletedAt },
     after:  { name: updated.name,  deletedAt: updated.deletedAt },
     request: req,
