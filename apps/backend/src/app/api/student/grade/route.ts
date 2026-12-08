@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireStudentSession } from "@/lib/student/require-student-session";
 import { db } from "@/lib/db";
 import { StudentGradeSchema } from "@/lib/student/grade";
+import { clearTutorMemoryForStudent } from "@/lib/ai/tutorMemory";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
 /**
@@ -37,6 +38,8 @@ export async function PATCH(request: NextRequest) {
       where: { userId: session.userId },
       data: { grade },
     });
+
+    clearTutorMemoryForStudent(session.userId);
 
     return NextResponse.json<AuthResponse<{ grade: string }>>(
       { success: true, message: "Grade updated", data: { grade: profile.grade } },

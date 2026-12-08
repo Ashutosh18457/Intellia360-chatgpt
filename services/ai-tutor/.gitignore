@@ -1,0 +1,62 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.secret
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python caches & build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Test & coverage caches
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Downloaded models & ML caches
+models/
+model_cache/
+.cache/
+*.onnx
+*.safetensors
+*.bin
+
+# Uploaded curriculum documents (keep empty placeholder)
+knowledge_base/*.pdf
+knowledge_base/*.txt
+knowledge_base/*.md
+knowledge_base/documents/*
+!knowledge_base/documents/.gitkeep
+!knowledge_base/documents/grade*/
+knowledge_base/documents/grade*/*
+!knowledge_base/documents/grade*/mathematics/
+knowledge_base/documents/grade*/mathematics/*
+!knowledge_base/documents/grade*/mathematics/.gitkeep
+
+# Vector database local storage
+data/
+qdrant_storage/
+qdrant_data/
+
+# Logs
+logs/
+*.log
+
+# Document inspection CLI generated exports & embeddings
+inspection_outputs/
+*.inspection.json
+*.embeddings.json
+*.npy
+*.npz

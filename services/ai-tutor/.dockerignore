@@ -1,0 +1,46 @@
+# Git & VCS
+.git/
+.gitignore
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.secret
+
+# Python caches & tests
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+tests/
+
+# Local data, models, storage & logs
+models/
+model_cache/
+.cache/
+knowledge_base/*.pdf
+knowledge_base/*.txt
+knowledge_base/*.md
+knowledge_base/documents/*
+!knowledge_base/documents/.gitkeep
+data/
+qdrant_storage/
+qdrant_data/
+logs/
+*.log
+inspection_outputs/
+*.inspection.json
+*.embeddings.json
+*.npy
+*.npz

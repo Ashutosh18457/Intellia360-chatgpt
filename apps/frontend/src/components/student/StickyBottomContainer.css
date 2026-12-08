@@ -1,0 +1,82 @@
+/* =========================================================
+   AI TUTOR HEADER ACTIONS & FULL-SCREEN MODE
+   Loaded beside StickyBottomContainer; uses 2-class specificity
+   to preserve the original gamified popup design cleanly.
+   ========================================================= */
+
+.ai-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ai-fullscreen-button,
+.ai-reset-button {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  color: white;
+  background: linear-gradient(145deg, #7c3aed, #4f46e5);
+  cursor: pointer;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.25);
+  transition: 0.2s ease;
+}
+
+.ai-fullscreen-button:hover,
+.ai-reset-button:hover:not(:disabled) {
+  transform: scale(1.08);
+}
+
+.ai-reset-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ai-reset-button:focus-visible,
+.ai-fullscreen-button:focus-visible,
+.ai-close-button:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+.gamified-ai-popup.ai-tutor-fullscreen {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  border: 0;
+  z-index: 100000;
+}
+
+.gamified-ai-popup.ai-tutor-fullscreen .ai-header-main,
+.gamified-ai-popup.ai-tutor-fullscreen .ai-stats-row,
+.gamified-ai-popup.ai-tutor-fullscreen .ai-messages,
+.gamified-ai-popup.ai-tutor-fullscreen .ai-input-container,
+.gamified-ai-popup.ai-tutor-fullscreen .ai-footer-text {
+  width: 100%;
+  max-width: 880px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+@media (max-width: 520px) {
+  .ai-fullscreen-button,
+  .ai-reset-button {
+    width: 32px;
+    height: 32px;
+  }
+
+  .gamified-ai-popup.ai-tutor-fullscreen .ai-messages {
+    padding: 16px 12px;
+  }
+}

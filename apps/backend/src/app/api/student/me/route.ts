@@ -4,6 +4,7 @@ import { requireStudentSession } from "@/lib/student/require-student-session";
 import { db } from "@/lib/db";
 import { awardMonthlyBonusGems } from "@/lib/billing/rewards";
 import { StudentGradeSchema } from "@/lib/student/grade";
+import { clearTutorMemoryForStudent } from "@/lib/ai/tutorMemory";
 import { DEFAULT_STUDENT_GRADE } from "@intellia360/shared/content/grades";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
@@ -202,6 +203,10 @@ export async function PATCH(request: NextRequest) {
         },
         update: profileUpdateData,
       });
+    }
+
+    if (grade !== undefined) {
+      clearTutorMemoryForStudent(session.userId);
     }
 
     const data: StudentProfileResponse = {

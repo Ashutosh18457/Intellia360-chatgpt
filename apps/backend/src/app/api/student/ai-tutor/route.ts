@@ -4,7 +4,15 @@ import { z } from "zod";
 import { requireStudentSession } from "@/lib/student/require-student-session";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 import type { AiTutorResponse } from "@intellia360/shared/types/api/aiTutor";
-import { getTutorResponse, GroqError } from "@/lib/ai/groqProvider";
+import {
+  askPythonTutor,
+  parseVerifiedGradeInt,
+  PythonTutorError,
+} from "@/lib/ai/pythonTutorClient";
+import {
+  captureTutorMemorySnapshot,
+  commitTutorMemoryExchange,
+} from "@/lib/ai/tutorMemory";
 import { loadLearnerState, studentGrade } from "@/lib/adaptive/service";
 import { buildTutorContext } from "@/lib/adaptive/tutor-context";
 import { db } from "@/lib/db";
@@ -14,24 +22,25 @@ import { AI_TUTOR_FEATURE, consumeAllowance, dayKey, releaseAllowance } from "@/
 /**
  * POST /api/student/ai-tutor
  *
- * Secure AI Tutor endpoint.
+ * Secure AI Tutor endpoint integrating the independent Python AI Tutor service.
  *
  * Flow:
  * 1. Authenticate student
  * 2. Validate the request body
- * 3. Get student's actual grade from database and enforce it
- * 4. Build the learner profile from the student's own data (deterministic)
- * 5. Send lesson + profile + conversation to Groq
- * 6. Return AI response
- *
- * The model only reads the learner profile. Nothing here lets it change
- * mastery, XP or progress — those move only through graded quiz submissions.
+ * 3. Enforce database-authoritative grade and authorized grade switching
+ * 4. Enforce membership and daily quota allowance before calling Python
+ * 5. Resolve verified local curriculum mapping (without sending PII or learner profile to Python)
+ * 6. Send signed internal request to POST /v1/tutor/ask (omitting unverified browser history)
+ * 7. Map response cleanly and refund reserved quota exactly once on refundable failures
  */
 
-// Optional fields accept null as "not sent", as the route always has.
 const TutorRequestSchema = z.object({
   message: z.string().max(1000, "Please keep your question under 1000 characters.").nullish(),
   grade: z.string().max(20).nullish(),
+  conversationId: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{8,64}$/, "Invalid conversation identifier.")
+    .nullish(),
   lessonId: z.string().max(200).nullish(),
   lessonTitle: z.string().max(200).nullish(),
   topic: z.string().max(200).nullish(),
@@ -41,19 +50,26 @@ const TutorRequestSchema = z.object({
     .nullish(),
 });
 
-/** Client-supplied labels are only a fallback; keep them to one short line. */
-function clientLabel(value: string | undefined): string {
-  return (value ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+function logSanitizedTutorEvent(payload: {
+  requestId: string;
+  verifiedGrade: string;
+  applicationStatus: string;
+  httpStatus: number;
+  latencyMs: number;
+  errorCategory?: string;
+  quotaOutcome: string;
+}) {
+  console.info("[AI Tutor]", JSON.stringify(payload));
 }
 
 export async function POST(request: NextRequest) {
+  const started = Date.now();
+
   // --------------------------------------------------
   // 1. Authenticate student
   // --------------------------------------------------
 
-  const { session, errorResponse } =
-    await requireStudentSession();
-
+  const { session, errorResponse } = await requireStudentSession();
   if (errorResponse) {
     return errorResponse;
   }
@@ -63,7 +79,6 @@ export async function POST(request: NextRequest) {
   // --------------------------------------------------
 
   let raw: unknown;
-
   try {
     raw = await request.json();
   } catch {
@@ -72,14 +87,11 @@ export async function POST(request: NextRequest) {
         success: false,
         message: "Invalid JSON payload",
       },
-      {
-        status: 400,
-      }
+      { status: 400 }
     );
   }
 
   const parsed = TutorRequestSchema.safeParse(raw);
-
   if (!parsed.success) {
     return NextResponse.json<AiTutorResponse>(
       {
@@ -91,63 +103,59 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const message = parsed.data.message ?? "";
+  const message = (parsed.data.message ?? "").trim();
   const requestedGrade = parsed.data.grade ?? undefined;
+  const requestedConversationId = parsed.data.conversationId ?? undefined;
   const lessonId = parsed.data.lessonId ?? undefined;
-  const lessonTitle = parsed.data.lessonTitle ?? "";
-  const topic = parsed.data.topic ?? undefined;
-  const conversationHistory = parsed.data.conversationHistory ?? [];
+  // Unverified browser-supplied `conversationHistory`, `lessonTitle`, and `topic` are never forwarded;
+  // only server-managed verified history scoped to `(userId, verifiedGrade, conversationId)` is used.
 
-  if (!message.trim()) {
+  if (!message) {
     return NextResponse.json<AiTutorResponse>(
       {
         success: false,
         answer: "Please type a question for your AI Tutor. 🤖",
         accessAllowed: true,
       },
-      {
-        status: 400,
-      }
+      { status: 400 }
     );
   }
 
   // --------------------------------------------------
-  // 3. Grade access validation
+  // 3. Authoritative database grade validation
   // --------------------------------------------------
-  //
-  // Never trust the grade coming from the browser.
-  // The database grade is authoritative.
-  //
 
   const { grade: studentGradeId } = await studentGrade(session.userId);
 
-  if (
-    requestedGrade &&
-    requestedGrade !== studentGradeId
-  ) {
+  try {
+    parseVerifiedGradeInt(studentGradeId);
+  } catch {
+    return NextResponse.json<AiTutorResponse>(
+      {
+        success: false,
+        answer: "Your grade selection could not be verified. Please update your grade and try again.",
+        accessAllowed: false,
+      },
+      { status: 400 }
+    );
+  }
+
+  if (requestedGrade && requestedGrade !== studentGradeId) {
     const response: AiTutorResponse = {
       success: true,
-
       answer:
         "🔒 This grade is locked for your account. " +
         "Please log in or purchase this grade to continue learning. 🎓",
-
       grade: studentGradeId,
-
       lessonId,
-
       accessAllowed: false,
-
       requiresPurchase: true,
     };
-
     return NextResponse.json(response);
   }
 
   // --------------------------------------------------
-  // 3b. Daily question allowance for the membership level
-  //     (no limit while billing is off). Spent before the call to Groq and
-  //     given back if Groq fails, so a failed answer never costs a question.
+  // 4. Membership and daily quota allowance enforcement
   // --------------------------------------------------
 
   const access = await accessFor(session);
@@ -156,7 +164,8 @@ export async function POST(request: NextRequest) {
   if (!access.hasMembership) {
     const response: AiTutorResponse = {
       success: true,
-      answer: "🔒 The AI Tutor is part of your membership. Start your free trial or choose a plan to ask me anything! 🚀",
+      answer:
+        "🔒 The AI Tutor is part of your membership. Start your free trial or choose a plan to ask me anything! 🚀",
       grade: studentGradeId,
       lessonId,
       accessAllowed: false,
@@ -164,6 +173,7 @@ export async function POST(request: NextRequest) {
     };
     return NextResponse.json(response);
   }
+
   const allowance = {
     userId: session.userId,
     feature: AI_TUTOR_FEATURE,
@@ -186,95 +196,154 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(response);
   }
 
-  // --------------------------------------------------
-  // 4. Learner profile (best-effort: the tutor still
-  //    answers if the profile cannot be built)
-  // --------------------------------------------------
+  const allowanceReserved = spent.allowed && limits.aiTutorPerDay !== null;
+  let allowanceRefunded = false;
+  let quotaOutcome: "consumed" | "unrestricted" | "refunded" | "refund_failed" =
+    allowanceReserved ? "consumed" : "unrestricted";
 
-  let learnerContext: string | undefined;
-  let resolvedLessonTitle: string | null = null;
-  let resolvedTopic: string | undefined;
-
-  try {
-    const state = await loadLearnerState(session.userId);
-    const context = buildTutorContext(state, lessonId);
-    learnerContext = context.text;
-    resolvedLessonTitle = context.lessonTitle;
-    resolvedTopic = context.topic?.chapterTitle ?? undefined;
-  } catch (err) {
-    console.error("[AI Tutor] learner profile unavailable:", err);
+  async function refundReservedAllowanceOnce(): Promise<void> {
+    if (!allowanceReserved || allowanceRefunded) {
+      return;
+    }
+    allowanceRefunded = true;
+    try {
+      await releaseAllowance(db, allowance);
+      quotaOutcome = "refunded";
+    } catch (err) {
+      quotaOutcome = "refund_failed";
+      console.error(
+        "[AI Tutor] failed to refund reserved quota allowance:",
+        err instanceof Error ? err.name : "UnknownError"
+      );
+    }
   }
 
   // --------------------------------------------------
-  // 5. Call Groq AI Tutor
+  // 5. Verified curriculum subject lookup (best-effort; never forwards PII or learner profile)
   // --------------------------------------------------
 
+  let verifiedSubject: "math" | undefined;
   try {
-    const answer = await getTutorResponse({
-      grade: studentGradeId,
+    const state = await loadLearnerState(session.userId);
+    const context = buildTutorContext(state, lessonId);
+    if (context.topic !== null) {
+      // Every lesson in Intellia360's verified curriculum graph maps to mathematics (`subject="math"`).
+      verifiedSubject = "math";
+    }
+  } catch (err) {
+    console.error(
+      "[AI Tutor] local curriculum metadata lookup unavailable:",
+      err instanceof Error ? err.name : "UnknownError"
+    );
+  }
 
-      // The curriculum's own title wins over whatever the browser sent.
-      lessonTitle: resolvedLessonTitle ?? clientLabel(lessonTitle),
+  // --------------------------------------------------
+  // 6. Call independent Python AI Tutor service with server-verified memory snapshot
+  // --------------------------------------------------
 
-      topic: resolvedTopic ?? (clientLabel(topic) || undefined),
+  const memorySnapshot = captureTutorMemorySnapshot({
+    userId: session.userId,
+    verifiedGrade: studentGradeId,
+    conversationId: requestedConversationId,
+  });
 
-      userMessage: message.trim(),
-
-      history: conversationHistory.slice(-10),
-
-      learnerContext,
+  try {
+    const result = await askPythonTutor({
+      question: message,
+      verifiedGrade: studentGradeId,
+      ...(verifiedSubject ? { subject: verifiedSubject } : {}),
+      ...(memorySnapshot.history.length > 0
+        ? { conversationHistory: memorySnapshot.history }
+        : {}),
     });
 
-    // --------------------------------------------------
-    // 6. Return successful response
-    // --------------------------------------------------
+    commitTutorMemoryExchange(memorySnapshot, {
+      question: message,
+      answer: result.answer,
+      status: result.status,
+    });
+
+    logSanitizedTutorEvent({
+      requestId: result.requestId,
+      verifiedGrade: studentGradeId,
+      applicationStatus: result.status,
+      httpStatus: 200,
+      latencyMs: Date.now() - started,
+      quotaOutcome,
+    });
 
     const response: AiTutorResponse = {
       success: true,
-
-      answer,
-
+      status: result.status,
+      requestId: result.requestId,
+      conversationId: memorySnapshot.conversationId,
+      answer: result.answer,
       grade: studentGradeId,
-
       lessonId,
-
       accessAllowed: true,
-
+      citations: result.status === "success" ? result.citations : [],
       quota: { used: spent.used, limit: limits.aiTutorPerDay },
     };
-
     return NextResponse.json(response);
   } catch (error) {
-    // IMPORTANT:
-    // This is Groq, not OpenAI.
+    await refundReservedAllowanceOnce();
 
-    console.error(
-      "[AI Tutor] Groq provider error:",
-      error
-    );
+    if (error instanceof PythonTutorError) {
+      const statusMap: Record<PythonTutorError["kind"], number> = {
+        overloaded: 429,
+        timeout: 504,
+        "model-failed": 502,
+        "invalid-response": 502,
+        "invalid-request": error.applicationStatus === "invalid_query" ? 400 : 502,
+        "not-configured": 503,
+        "auth-failed": 503,
+        conflict: 503,
+        upstream: 503,
+      };
+      const httpStatus = statusMap[error.kind];
+      const friendlyAnswer =
+        error.kind === "overloaded"
+          ? "🤖 Your AI Tutor is helping lots of students right now. Please try again in a moment."
+          : error.kind === "timeout"
+            ? "🤖 Your AI Tutor took too long to respond. Please try again in a moment."
+            : error.kind === "invalid-request" && error.applicationStatus === "invalid_query"
+              ? "Your question couldn't be processed cleanly. Please rephrase and try again."
+              : "🤖 Oops! I couldn't connect to your AI Tutor right now. Please try again in a moment.";
 
-    await releaseAllowance(db, allowance).catch((err) =>
-      console.error("[AI Tutor] could not return the question to the allowance:", err)
-    );
+      logSanitizedTutorEvent({
+        requestId: error.requestId,
+        verifiedGrade: studentGradeId,
+        applicationStatus: error.applicationStatus ?? error.kind,
+        httpStatus,
+        latencyMs: Date.now() - started,
+        errorCategory: error.kind,
+        quotaOutcome,
+      });
 
-    // --------------------------------------------------
-    // 7. Friendly fallback response
-    // --------------------------------------------------
+      const response: AiTutorResponse = {
+        success: false,
+        answer: friendlyAnswer,
+        ...(error.applicationStatus ? { status: error.applicationStatus } : {}),
+        requestId: error.requestId,
+        ...(error.applicationStatus === "invalid_query" ? { accessAllowed: true } : {}),
+      };
+      return NextResponse.json(response, { status: httpStatus });
+    }
 
-    const busy = error instanceof GroqError && error.kind === "rate-limited";
-    const upstream = error instanceof GroqError;
+    logSanitizedTutorEvent({
+      requestId: "unknown",
+      verifiedGrade: studentGradeId,
+      applicationStatus: "internal_error",
+      httpStatus: 500,
+      latencyMs: Date.now() - started,
+      errorCategory: error instanceof Error ? error.name : "UnknownError",
+      quotaOutcome,
+    });
 
     const response: AiTutorResponse = {
       success: false,
-
-      answer: busy
-        ? "🤖 Your AI Tutor is helping lots of students right now. Please try again in a moment."
-        : "🤖 Oops! I couldn't connect to your AI Tutor right now. " +
-          "Please try again in a moment.",
+      answer: "🤖 Oops! I couldn't connect to your AI Tutor right now. Please try again in a moment.",
     };
-
-    return NextResponse.json(response, {
-      status: busy ? 429 : upstream ? 503 : 500,
-    });
+    return NextResponse.json(response, { status: 500 });
   }
 }

@@ -60,16 +60,25 @@ export default function config(phase: string): NextConfig {
 
     // Development only: serve each dynamic route's placeholder shell for any
     // id, as CloudFront does in production (deploy/cloudfront/frontend-router.js).
+    // Also proxy API requests to the backend server during local development.
     // Static pages beside a dynamic route (/student/lesson/video) are matched
     // first, because these run after the filesystem routes.
     ...(isDev
       ? {
           async rewrites() {
-            return dynamicRoutes().map(({ prefix, params }) => {
+            const dynamicRouteRules = dynamicRoutes().map(({ prefix, params }) => {
               const base = "/" + prefix.join("/");
               const ids = Array.from({ length: params }, (_, i) => `/:id${i}`).join("");
               return { source: base + ids, destination: base + "/_".repeat(params) };
             });
+
+            return [
+              ...dynamicRouteRules,
+              {
+                source: "/api/:path*",
+                destination: `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"}/api/:path*`,
+              },
+            ];
           },
         }
       : {}),
