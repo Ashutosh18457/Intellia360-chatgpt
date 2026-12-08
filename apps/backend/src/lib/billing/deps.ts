@@ -35,6 +35,9 @@ export function liveDeps(): BillingDeps {
   return { db, razorpay, now: () => new Date() };
 }
 
+/** The Prisma client cast to the narrower BillingDb type for use in billing routes. */
+export const billingDb: BillingDb = db as BillingDb;
+
 /** Prisma's unique-constraint error. */
 export function isUniqueViolation(err: unknown): boolean {
   return (err as { code?: string } | null)?.code === "P2002";

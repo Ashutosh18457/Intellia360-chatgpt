@@ -33,7 +33,6 @@ import {
   copyModuleLink,
   findLessonTopic,
   isObject,
-  isPlaceholderChapterTitle,
   LESSON_EDITOR_SOURCE,
   moduleLink,
   MODULE_CARDS,
@@ -48,7 +47,6 @@ import { recordAudit } from "@/lib/audit";
 import { isEmbeddableUrl, isValidModuleUrl } from "@intellia360/shared/content/lesson-modules";
 import { LESSON_VIDEOS_REGISTRY, isPlaceholderVideoId, parseYouTubeId } from "@/lib/student/lesson-videos";
 import { EDUNOTES_REGISTRY } from "@/lib/student/edunotes";
-import type { AdminCurriculumLesson, AdminLessonModule, LessonModuleKey } from "@intellia360/shared/types/api/admin-curriculum";
 
 type Json = Record<string, unknown>;
 type LessonFile = { lessonId: string; content: LessonContent | null };
@@ -59,8 +57,6 @@ export interface CatalogLesson {
   title: string;
   grade: string;
   chapterId: string;
-  /** The chapter title students see the lesson under. */
-  chapterTitle: string;
   estimatedMinutes: number;
   locked: boolean;
   completed: boolean;
@@ -201,9 +197,7 @@ export function catalogLessons(curriculum: unknown, files: LessonFile[], gradeId
       id: entry.id,
       title: entry.title,
       grade: text(content?.grade) || gradeId,
-      // The topic's chapter is where students find the lesson; the file's copy can lag behind.
-      chapterId: text(entry.spot?.chapter?.id) || text(content?.chapterId),
-      chapterTitle: text(entry.spot?.chapter?.title) || text(content?.chapterTitle),
+      chapterId: text(content?.chapterId) || text(entry.spot?.chapter?.id),
       estimatedMinutes: typeof minutes === "number" ? minutes : minutesOf(topic),
       locked: typeof content?.locked === "boolean" ? content.locked : topic?.status === "locked",
       completed: content?.completed === true,
@@ -217,45 +211,6 @@ export function catalogLessons(curriculum: unknown, files: LessonFile[], gradeId
 export async function listGradeLessons(gradeId: string): Promise<CatalogLesson[]> {
   const [curriculum, files] = await readGrade(gradeId);
   return catalogLessons(curriculum, files, gradeId);
-}
-
-/**
- * A grade's lessons with the modules students get, for the admin Courses and
- * Content Library pages. Repeats the Lesson editor would merge are left out.
- */
-export async function gradeLessonContent(gradeId: string): Promise<AdminCurriculumLesson[]> {
-  const [curriculum, files] = await readGrade(gradeId);
-  return contentLessons(curriculum, files, gradeId);
-}
-
-export function contentLessons(curriculum: unknown, files: LessonFile[], gradeId: string): AdminCurriculumLesson[] {
-  const entries = joinLessons(curriculum, files);
-  const repeats = new Set(findDuplicates(entries).groups.flatMap((group) => group.extras));
-
-  return entries
-    .filter((entry) => !repeats.has(entry))
-    .map((entry) => {
-      const content = entry.file?.content;
-      const topic = entry.spot?.topic;
-      return {
-        id: entry.id,
-        title: entry.title,
-        chapterId: text(entry.spot?.chapter?.id) || text(content?.chapterId),
-        chapterTitle: text(entry.spot?.chapter?.title) || text(content?.chapterTitle),
-        locked: typeof content?.locked === "boolean" ? content.locked : topic?.status === "locked",
-        modules: lessonModules(content, topic, gradeId),
-      };
-    });
-}
-
-/** The modules switched on with somewhere to open: the lesson file's, or its topic's before the first save. */
-function lessonModules(content: LessonContent | null | undefined, topic: Json | undefined, gradeId: string): AdminLessonModule[] {
-  const modules: Json = isObject(content?.modules) ? content.modules : topic ? modulesFromTopic(topic, gradeId) : {};
-  return (Object.keys(MODULE_CARDS) as LessonModuleKey[]).flatMap((key) => {
-    const mod = modules[key];
-    const url = isObject(mod) && mod.enabled === true ? text(mod.url) : "";
-    return url ? [{ key, url }] : [];
-  });
 }
 
 /** Where a student's lesson screen would find this link: an https page it may frame. */
@@ -328,36 +283,14 @@ export function lessonFromTopic(spot: TopicSpot, ref: LessonRef): LessonContent 
   };
 }
 
-/**
- * The chapter a lesson file should show: the one its topic is in, under the
- * title students see. The file's own copy can be out of date, because renaming
- * a chapter through one lesson leaves the other lesson files alone. The file's
- * title is kept only where the chapter has nothing but a placeholder, so the
- * title an editor saved before renames reached students is not lost.
- */
-function chapterShownFor(lesson: LessonContent, chapter: Json): Pick<LessonContent, "chapterId" | "chapterTitle"> {
-  const id = text(chapter.id) || text(lesson.chapterId);
-  const title = text(chapter.title);
-  const own = text(lesson.chapterTitle);
-  const keepOwn =
-    isPlaceholderChapterTitle(title) && !isPlaceholderChapterTitle(own) && text(lesson.chapterId) === text(chapter.id);
-  return { chapterId: id, chapterTitle: keepOwn ? own : title || own };
-}
-
-/**
- * The lesson to edit: its file, or its curriculum topic when it has never been
- * saved. Either way its chapter is the one students see it in.
- */
+/** The lesson to edit: its file, or its curriculum topic when it has never been saved. */
 export async function readEditableLesson(ref: LessonRef): Promise<LessonContent | null> {
   const lesson = await readLesson(ref);
-  const curriculum = await readStoreDocument(storePath(ref.gradeId, "curriculum.json")).catch((err) => {
-    // A broken curriculum must not stop a lesson file from opening.
-    if (lesson) return null;
-    throw err;
-  });
-  const spot = isObject(curriculum) ? findLessonTopic(curriculum, ref.lessonId, lesson ? [text(lesson.title)] : []) : null;
-  if (!lesson) return spot ? lessonFromTopic(spot, ref) : null;
-  return spot?.chapter ? { ...lesson, ...chapterShownFor(lesson, spot.chapter) } : lesson;
+  if (lesson) return lesson;
+
+  const curriculum = await readStoreDocument(storePath(ref.gradeId, "curriculum.json"));
+  const spot = isObject(curriculum) ? findLessonTopic(curriculum, ref.lessonId) : null;
+  return spot ? lessonFromTopic(spot, ref) : null;
 }
 
 function isLesson(entry: Entry, lessonId: string): boolean {

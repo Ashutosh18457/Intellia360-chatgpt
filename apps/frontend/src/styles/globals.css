@@ -192,35 +192,3 @@
     background-position: 200% center;
   }
 }
-
-
-/* REMOVE WHITE SIDE SPACES */
-
-html,
-body {
-    width: 100%;
-    min-height: 100%;
-    margin: 0;
-    padding: 0;
-    background: #0b0f19 !important;
-    overflow-x: hidden;
-}
-
-#__next,
-#root {
-    width: 100%;
-    max-width: none !important;
-    min-height: 100vh;
-    margin: 0;
-    padding: 0;
-}
-
-main,
-.app,
-.app-container,
-.page-container {
-    width: 100%;
-    max-width: none !important;
-    margin-left: 0;
-    margin-right: 0;
-}

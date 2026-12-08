@@ -9,6 +9,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { hashPassword } from "@/lib/auth/hash";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 
 export async function POST(_req: NextRequest) {
   // If any admin already exists, refuse

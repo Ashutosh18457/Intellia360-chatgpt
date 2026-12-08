@@ -15,7 +15,7 @@ import {
 } from "@/lib/ai/tutorMemory";
 import { loadLearnerState, studentGrade } from "@/lib/adaptive/service";
 import { buildTutorContext } from "@/lib/adaptive/tutor-context";
-import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { accessFor } from "@/lib/billing/guards";
 import { AI_TUTOR_FEATURE, consumeAllowance, dayKey, releaseAllowance } from "@/lib/billing/quota";
 
@@ -179,7 +179,7 @@ export async function POST(request: NextRequest) {
     feature: AI_TUTOR_FEATURE,
     periodKey: dayKey(new Date()),
   };
-  const spent = await consumeAllowance(db, { ...allowance, limit: limits.aiTutorPerDay });
+  const spent = await consumeAllowance(billingDb, { ...allowance, limit: limits.aiTutorPerDay });
 
   if (!spent.allowed) {
     const response: AiTutorResponse = {
@@ -207,7 +207,7 @@ export async function POST(request: NextRequest) {
     }
     allowanceRefunded = true;
     try {
-      await releaseAllowance(db, allowance);
+      await releaseAllowance(billingDb, allowance);
       quotaOutcome = "refunded";
     } catch (err) {
       quotaOutcome = "refund_failed";

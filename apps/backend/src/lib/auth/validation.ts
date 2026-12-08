@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { REGISTRABLE_ROLES, DEFAULT_ROLE } from "@intellia360/shared/auth/roles";
-import { StudentGradeSchema } from "@/lib/student/grade";
 
 /**
  * Email normalisation.
@@ -50,9 +49,8 @@ export const RegisterSchema = z
       .enum(REGISTRABLE_ROLES)
       .optional()
       .default(DEFAULT_ROLE),
-    // The grade a student signs up in becomes their profile grade. Optional,
-    // so an older sign-up page without the field still works (grade1).
-    grade: z.preprocess((value) => (value === "" || value === null ? undefined : value), StudentGradeSchema.optional()),
+    // Optional grade hint — used to pre-set the student profile grade
+    grade: z.string().optional(),
     // Optional profile hints — used to pre-set student/teacher profile fields
     school: z.string().optional(),
     subject: z.string().optional(),

@@ -141,12 +141,6 @@ export interface CheckoutRequest {
   currency: string;
   /** Start with the free trial (memberships, auto-renew, eligible learners only). */
   trial?: boolean;
-  /**
-   * The grade each learner studies in, by learner id ("grade7"), as the buyer
-   * chose it at checkout. Saved to each learner's profile. The current page
-   * always sends one per learner; the API accepts its absence from older pages.
-   */
-  grades?: Record<string, string>;
 }
 
 export interface CheckoutSession {

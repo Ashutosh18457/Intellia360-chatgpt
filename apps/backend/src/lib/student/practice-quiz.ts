@@ -21,7 +21,6 @@ import fs from "fs";
 import path from "path";
 import rawBank from "@/data/daily-questions.json";
 import type { DailyQuestion } from "@/lib/streak/questions";
-import { findLessonTopic, isObject, text } from "@/lib/content/lesson-curriculum";
 
 const DATA_ROOT = path.join(process.cwd(), "src", "data", "grades");
 const QUESTIONS_PER_QUIZ = 5;
@@ -135,25 +134,6 @@ function readLessons(grade: string): LessonFile[] {
   return lessons;
 }
 
-function readCurriculum(grade: string): Record<string, unknown> | null {
-  try {
-    const doc: unknown = JSON.parse(fs.readFileSync(path.join(DATA_ROOT, grade, "curriculum.json"), "utf8"));
-    return isObject(doc) ? doc : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * The title of the chapter students see the lesson in. The lesson file keeps
- * its own copy, which goes stale when the chapter is renamed through another
- * lesson or in the curriculum editor.
- */
-function chapterTitleOf(curriculum: Record<string, unknown> | null, lesson: LessonFile & { id: string }): string | null {
-  const chapter = curriculum ? findLessonTopic(curriculum, lesson.id, [lesson.title ?? ""])?.chapter : null;
-  return text(chapter?.title) || text(lesson.chapterTitle) || null;
-}
-
 export function quizIdForLesson(lessonId: string): string {
   return `${PREFIX}${lessonId}`;
 }
@@ -167,7 +147,6 @@ export function lessonIdFromQuizId(quizId: string): string | null {
 /** Every practice quiz available to a grade — one per lesson, plus the general one. */
 export function listQuizzesForGrade(grade: string): PracticeQuizSummary[] {
   const lessons = readLessons(grade);
-  const curriculum = readCurriculum(grade);
 
   const perLesson = lessons
     .filter((l): l is LessonFile & { id: string } => Boolean(l.id))
@@ -175,7 +154,7 @@ export function listQuizzesForGrade(grade: string): PracticeQuizSummary[] {
       quizId: quizIdForLesson(l.id),
       lessonId: l.id,
       lessonTitle: l.title ?? l.id,
-      chapterTitle: chapterTitleOf(curriculum, l),
+      chapterTitle: l.chapterTitle ?? null,
       questionCount: QUESTIONS_PER_QUIZ,
       estimatedMinutes: Math.max(
         1,

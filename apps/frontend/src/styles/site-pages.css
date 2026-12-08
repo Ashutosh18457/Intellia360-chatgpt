@@ -356,31 +356,6 @@
     background: #ffffff;
 }
 
-/* INTELLIAPLAY FULL WIDTH GAMES */
-
-.intelliaplay-games-section {
-    display: block;
-    width: 100%;
-    padding: 0;
-    background: #0b0f19;
-}
-
-.intelliaplay-games-frame {
-    display: block;
-    width: 100%;
-    height: 2800px;
-    min-height: 2800px;
-    border: 0;
-    background: #0b0f19;
-}
-
-@media (max-width: 768px) {
-    .intelliaplay-games-frame {
-        height: 3800px;
-        min-height: 3800px;
-    }
-}
-
 .site-section-head {
     max-width: 720px;
     margin: 0 auto 44px;

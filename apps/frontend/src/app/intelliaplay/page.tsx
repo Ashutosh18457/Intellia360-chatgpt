@@ -10,6 +10,61 @@ export const metadata: Metadata = {
     "IntelliaPlay turns maths practice into a game — daily quizzes, practice challenges, a quest map, XP, gems, streaks, badges and a leaderboard.",
 };
 
+// Every mode below is a feature of the student portal today.
+const GAME_MODES = [
+  {
+    
+    tint: "",
+    title: "Daily Quiz",
+    text: "A fresh set of questions every day. Play it to keep your streak going and pick up extra XP.",
+  },
+  {
+    
+    tint: "is-violet",
+    title: "Practice Quizzes",
+    text: "Short five-question sets for the topics in your grade. Your best score is kept, so there is always a record to beat.",
+  },
+  {
+    
+    tint: "is-green",
+    title: "Quest Map",
+    text: "Your lessons laid out as a journey. Finish a topic to move along the path to the next challenge.",
+  },
+  {
+    
+    tint: "is-orange",
+    title: "Achievements & Badges",
+    text: "Unlock badges for milestones like finishing lessons, strong scores and long learning streaks.",
+  },
+  {
+    
+    tint: "is-pink",
+    title: "Leaderboard",
+    text: "See where your XP ranks — across every grade, or just your own.",
+  },
+  {
+    
+    tint: "",
+    title: "XP, Gems & Streaks",
+    text: "Every activity you complete earns rewards, and learning a little each day builds your streak.",
+  },
+];
+
+const STEPS = [
+  {
+    title: "Pick a challenge",
+    text: "Start today’s Daily Quiz, choose a practice set, or head to the next stop on your Quest Map.",
+  },
+  {
+    title: "Play and learn",
+    text: "Answer questions built around your grade’s topics and see how you did straight away.",
+  },
+  {
+    title: "Level up",
+    text: "Collect XP and gems, grow your streak, unlock badges and climb the leaderboard.",
+  },
+];
+
 export default function IntelliaPlayPage() {
   return (
     <main className="site-page">
@@ -92,23 +147,143 @@ export default function IntelliaPlayPage() {
         </div>
       </section>
 
-      {/* INTELLIA GAMES */}
-      <section
-        className="intelliaplay-games-section"
-        id="game-modes"
-        aria-label="Intellia Games"
-      >
-        <iframe
-          className="intelliaplay-games-frame"
-          src="https://intellia-games.vercel.app/#games"
-          title="Intellia Games"
-          loading="eager"
-          allow="fullscreen; gamepad"
-          allowFullScreen
-          scrolling="no"
-          referrerPolicy="strict-origin-when-cross-origin"
-        />
-      
+      {/* HOW IT WORKS */}
+      <section className="site-section is-white" id="how-it-works" aria-labelledby="play-how-title">
+        <div className="site-container">
+          <div className="site-section-head">
+            <span className="site-kicker">How it works</span>
+            <h2 id="play-how-title">
+              Practice That Feels Like <span>a Game</span>
+            </h2>
+            <p>Every challenge is tied to a topic in the student’s grade, so the points always come from real learning.</p>
+          </div>
+
+          <div className="site-grid site-grid--3">
+            {STEPS.map((step, index) => (
+              <article className="site-card" key={step.title}>
+                <span className="site-step" aria-hidden="true">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                
+                <h3>{step.title}</h3>
+                <p>{step.text}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* GAME MODES */}
+      <section className="site-section" id="game-modes" aria-labelledby="play-modes-title">
+        <div className="site-container">
+          <div className="site-section-head">
+            <span className="site-kicker">Game modes</span>
+            <h2 id="play-modes-title">
+              Six Ways to <span>Play and Progress</span>
+            </h2>
+            <p>All of them live in the student learning portal and share one set of XP, gems and badges.</p>
+          </div>
+
+          <div className="site-grid site-grid--3">
+            {GAME_MODES.map((mode) => (
+              <article className="site-card" key={mode.title}>
+                
+                <h3>{mode.title}</h3>
+                <p>{mode.text}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* FOR FAMILIES & TEACHERS */}
+      <section className="site-section is-white" aria-labelledby="play-learning-title">
+        <div className="site-container site-split">
+          <div>
+            <span className="site-kicker">Built for learning</span>
+            <h2 id="play-learning-title">
+              The Fun Keeps <span>Everyone Informed</span>
+            </h2>
+            <p>
+              Points and badges keep students motivated, while the progress behind
+              them stays visible to the adults supporting their learning.
+            </p>
+            <ul className="site-checklist">
+              <li>Progress is saved to the student’s account, so they can pick up where they left off.</li>
+              <li>Teachers follow class progress and engagement in the Teacher Console.</li>
+              <li>Parents can follow their child’s progress and achievements with a parent account.</li>
+            </ul>
+            <div className="site-hero-actions">
+              <Link href="/schools" className="site-btn site-btn--ghost">
+                IntelliaPlay for Schools →
+              </Link>
+            </div>
+          </div>
+
+          <div className="site-grid site-grid--2">
+            <article className="site-card">
+              
+              <h3>Streaks</h3>
+              <p>Learning a little every day keeps the flame alive.</p>
+            </article>
+            <article className="site-card">
+              
+              <h3>XP</h3>
+              <p>Earned for lessons, quizzes and challenges.</p>
+            </article>
+            <article className="site-card">
+              
+              <h3>Gems</h3>
+              <p>Collected alongside XP as rewards for learning.</p>
+            </article>
+            <article className="site-card">
+              
+              <h3>Badges</h3>
+              <p>Unlocked when students reach milestones.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      {/* PRICING */}
+      <section className="site-section is-white" aria-labelledby="play-pricing-title">
+        <div className="site-container">
+          <div className="site-section-head">
+            <span className="site-kicker">Pricing</span>
+            <h2 id="play-pricing-title">
+              IntelliaPlay is a <span>separate add-on</span>
+            </h2>
+            <p>
+              The IntelliaPlay section of the student portal is sold on its own: buy it by itself or with any
+              membership, monthly or annually, for each child you choose.
+            </p>
+          </div>
+          <div className="site-hero-actions" style={{ justifyContent: "center" }}>
+            <Link href="/pricing#intelliaplay" className="site-btn site-btn--primary">
+              See IntelliaPlay pricing →
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* CTA */}
+      <section className="site-cta" aria-labelledby="play-cta-title">
+        <div className="site-container">
+          <div className="site-cta-box">
+            <div>
+              <h2 id="play-cta-title">Ready to Play?</h2>
+              <p>Create your account to start earning XP, building streaks and unlocking badges.</p>
+            </div>
+            <div className="site-cta-actions">
+              <Link href="/register" className="site-btn site-btn--light">
+                Create Account
+              </Link>
+              <Link href="/login" className="site-btn site-btn--outline-light">
+                Login
+              </Link>
+            </div>
+          </div>
+        </div>
       </section>
 
       <SiteFooter />

@@ -125,39 +125,6 @@ is disabled. `BILLING_ENABLED=true` only means "open" until an administrator fir
 - **Complimentary access**: for one learner by email, or for every student and parent account at
   once. Revoke individual grants from the list.
 
-### Accounts with full access (demo accounts)
-
-For demo, review or staff accounts that should use the whole student portal without buying:
-every page, IntelliaPlay, Smart Practice and the AI Tutor with no daily limit (what an
-administrator gets), and **every grade**: a grade picker in the student header switches the
-whole portal between Grade 1 and Grade 12.
-
-**From the admin panel** (no server access needed): Admin → Students →
-
-- **Add Student** → tick **Full access (demo account)**, or
-- **Edit** on an existing student → tick or untick **Full access (demo account)**.
-
-Demo accounts carry a **Demo** tag in the student list. Turning the switch off returns the account
-to a normal learner, who needs a membership again.
-
-**From the server**, for several accounts at once:
-
-```bash
-# Run on: EC2 as intellia (or anywhere with the production DATABASE_URL)
-cd /srv/intellia360/current
-npm run accounts:full-access -- --email demo1@example.com --name "Demo One" \
-                                --email demo2@example.com --name "Demo Two"
-```
-
-- A missing account is created as a student (`--role PARENT` for parents) with a verified email,
-  a random password printed once, and starts in Grade 1 (`--grade grade7` to choose).
-- An existing student or parent account keeps its password and grade and gets full access.
-- `--dry-run` shows what would happen without writing anything. Re-running changes nothing.
-- Staff roles (teacher, editor, admin) never need a membership and are skipped.
-- Accounts the first version of this script set up got complimentary grants (Ultra and
-  IntelliaPlay until 2099) instead; they still work and are listed at `/admin/memberships`. Tick
-  Full access on them too for the grade picker.
-
 ## How a purchase works
 
 1. `/pricing` → "Choose …" → `/student/membership?buy=PLUS&interval=ANNUAL&seats=2`. Signed-out
@@ -165,11 +132,7 @@ npm run accounts:full-access -- --email demo1@example.com --name "Demo One" \
 2. `POST /api/billing/checkout` validates the plan, learners and currency, and works out the
    amount from the price book. It then creates a Razorpay **subscription** (auto-renew; one
    immutable Razorpay plan per price version and seat count, created on demand) or an **order**
-   (pay once). The buyer must also choose each learner's grade on the buy form. The grade is
-   saved to the learner's profile (`StudentProfile.grade`, the same field the Profile page and
-   `/admin/students` → Edit change) once Razorpay accepts the purchase, so an abandoned payment
-   still keeps the grade the buyer chose. The API accepts a request without `grades` only so a
-   page cached from before this change keeps working.
+   (pay once).
 3. Razorpay Checkout opens in the browser. On success, `POST /api/billing/verify` checks the
    signature against the id the API stored and re-reads the purchase from Razorpay.
 4. Webhooks confirm the same thing independently and handle every later renewal, failure,

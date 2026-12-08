@@ -5,7 +5,6 @@ vi.mock("@/lib/db", () => ({ db: {} }));
 import {
   addedDuplicates,
   catalogLessons,
-  contentLessons,
   lessonTitleKey,
   planDuplicateMerge,
 } from "@/lib/content/lesson-catalog";
@@ -107,44 +106,6 @@ describe("catalogLessons", () => {
   it("keeps the first of lessons that were all added in the editor", () => {
     const doc = chapters([added("one", "New lesson"), added("two", "New lesson")]);
     expect(catalogLessons(doc, [], "grade6").map((r) => r.duplicateOf)).toEqual([null, "one"]);
-  });
-});
-
-describe("contentLessons", () => {
-  it("lists each lesson once with the modules it opens, from its file or else its topic", () => {
-    const doc = chapters(
-      [
-        topic("a", "Fractions", {
-          vercelLink: "https://intellia-grade5-fractions.vercel.app/",
-          actionCards: { practice: "https://practice.example.com/a" },
-        }),
-        topic("b", "Decimals", { status: "locked" }),
-      ],
-      [topic("c", "Angles"), added("c2", "Angles")]
-    );
-    const files = [
-      file("b", {
-        title: "Decimals",
-        modules: {
-          videoLesson: { enabled: true, url: "https://www.youtube.com/watch?v=abcdefghijk" },
-          eduNotes: { enabled: false, url: "https://notes.example.com/b.pdf" },
-          practiceModule: { enabled: true, url: "" },
-        },
-      }),
-    ];
-
-    const rows = contentLessons(doc, files, "grade5");
-
-    // The re-added "Angles" is a repeat the editor would merge, so it is not counted.
-    expect(rows.map((r) => r.id)).toEqual(["a", "b", "c"]);
-    expect(rows[0]).toMatchObject({ chapterId: "chap_1", chapterTitle: "Chapter 1", locked: false });
-    expect(rows[0].modules).toEqual([
-      { key: "architectureModule", url: "https://intellia-grade5-fractions.vercel.app/" },
-      { key: "practiceModule", url: "https://practice.example.com/a" },
-    ]);
-    // A saved lesson's own modules win; switched-off or empty ones are left out.
-    expect(rows[1]).toMatchObject({ locked: true, modules: [{ key: "videoLesson", url: "https://www.youtube.com/watch?v=abcdefghijk" }] });
-    expect(rows[2]).toMatchObject({ chapterId: "chap_2", modules: [] });
   });
 });
 

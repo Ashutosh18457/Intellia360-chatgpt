@@ -1,8 +1,7 @@
 /**
  * GET    /api/admin/users/[userId]   — fetch a single user (ADMIN only)
- * PATCH  /api/admin/users/[userId]   — update name or a student's grade, or
- *                                      restore a deactivated account (role
- *                                      changes go to /role)
+ * PATCH  /api/admin/users/[userId]   — update name, or restore a deactivated
+ *                                      account (role changes go to /role)
  * DELETE /api/admin/users/[userId]   — deactivate a user (ADMIN only; not self)
  *
  * Deletion policy
@@ -21,9 +20,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { recordAudit } from "@/lib/audit";
-import { StudentGradeSchema } from "@/lib/student/grade";
-import { DEFAULT_STUDENT_GRADE } from "@intellia360/shared/content/grades";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
 type Params = { params: Promise<{ userId: string }> };
@@ -73,24 +71,18 @@ export async function GET(_req: NextRequest, { params }: Params) {
   );
 }
 
-// ── PATCH (name, grade, full access, or restore) ──────────────────────────────
+// ── PATCH (name, restore, grade, fullAccess) ─────────────────────────────────
 const PatchSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters").optional(),
-  /**
-   * The student's grade: the same field the student changes on their Profile
-   * page, so every student screen follows it from their next page load.
-   */
-  grade: StudentGradeSchema.optional(),
-  /**
-   * Demo account: the whole site without paying (as an administrator gets it)
-   * and every grade, switched from the student's header.
-   */
-  fullAccess: z.boolean().optional(),
   /** Clears `deletedAt`, bringing a deactivated account back with its history. */
   restore: z.boolean().optional(),
+  /** Update the student's grade (learner accounts only). */
+  grade: z.string().optional(),
+  /** Grant or revoke full access (demo / staff bypass for billing). */
+  fullAccess: z.boolean().optional(),
 }).refine(
-  (v) => v.name !== undefined || v.grade !== undefined || v.fullAccess !== undefined || v.restore !== undefined,
-  { message: "Provide a name, grade or fullAccess to update, or restore: true" }
+  (v) => v.name !== undefined || v.restore !== undefined || v.grade !== undefined || v.fullAccess !== undefined,
+  { message: "Provide at least one of: name, restore, grade, fullAccess" }
 );
 
 export async function PATCH(req: NextRequest, { params }: Params) {
@@ -124,78 +116,53 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     );
   }
 
-  const { name, grade, fullAccess, restore } = result.data;
-
   const updated = await db.user.update({
     where:  { id: userId },
     data:   {
-      ...(name !== undefined ? { name } : {}),
-      ...(restore ? { deletedAt: null } : {}),
+      ...(result.data.name !== undefined ? { name: result.data.name } : {}),
+      ...(result.data.restore ? { deletedAt: null } : {}),
     },
     select: { id: true, name: true, email: true, role: true, deletedAt: true },
   });
 
-  // Grade and full access live on the student profile. Every account gets one
-  // at sign-up; one made before that rule gets it now, with nothing earned yet.
-  const touchesProfile = grade !== undefined || fullAccess !== undefined;
-  let before: { grade: string | null; fullAccess: boolean } | null = null;
-  let after: { grade: string | null; fullAccess: boolean } | null = null;
-  if (touchesProfile) {
-    const profile = await db.studentProfile.findUnique({ where: { userId }, select: { grade: true, fullAccess: true } });
-    before = { grade: profile?.grade ?? null, fullAccess: profile?.fullAccess === true };
-    const changes = {
-      ...(grade !== undefined ? { grade } : {}),
-      ...(fullAccess !== undefined ? { fullAccess } : {}),
-    };
-    const saved = await db.studentProfile.upsert({
-      where:  { userId },
+  // Apply grade / fullAccess changes to StudentProfile if provided
+  if (result.data.grade !== undefined || result.data.fullAccess !== undefined) {
+    await db.studentProfile.upsert({
+      where: { userId },
       create: {
         userId,
-        grade: grade ?? DEFAULT_STUDENT_GRADE,
-        fullAccess: fullAccess === true,
+        grade: result.data.grade ?? "grade1",
+        fullAccess: result.data.fullAccess ?? false,
         xpPoints: 0,
         learningGems: 0,
         streakDays: 1,
         lastActiveDate: new Date(),
       },
-      update: changes,
-      select: { grade: true, fullAccess: true },
+      update: {
+        ...(result.data.grade !== undefined ? { grade: result.data.grade } : {}),
+        ...(result.data.fullAccess !== undefined ? { fullAccess: result.data.fullAccess } : {}),
+      },
     });
-    after = { grade: saved.grade, fullAccess: saved.fullAccess === true };
   }
-
-  const changes = [
-    ...(name !== undefined && name !== existing.name ? [`renamed to "${updated.name}"`] : []),
-    ...(before && after && after.grade !== before.grade ? [`moved from ${before.grade ?? "no grade"} to ${after.grade}`] : []),
-    ...(before && after && after.fullAccess !== before.fullAccess
-      ? [after.fullAccess ? "gave full access (demo account)" : "removed full access"]
-      : []),
-  ];
 
   await recordAudit({
     actor: { userId: session.userId, email: session.email, role: session.role },
-    action: restore
-      ? "user.restore"
-      : fullAccess !== undefined
-        ? "user.full-access"
-        : grade !== undefined
-          ? "user.grade"
-          : "user.update",
+    action: result.data.restore ? "user.restore" : "user.update",
     entityType: "User",
     entityId: userId,
-    summary: restore
+    summary: result.data.restore
       ? `Restored deactivated account ${existing.email}`
-      : `Updated ${existing.email}: ${changes.join("; ") || "no change"}`,
-    before: { name: existing.name, deletedAt: existing.deletedAt, ...(before ?? {}) },
-    after:  { name: updated.name,  deletedAt: updated.deletedAt,  ...(after ?? {}) },
+      : `Updated ${existing.email}${result.data.fullAccess !== undefined ? ` fullAccess=${result.data.fullAccess}` : ""}${result.data.grade !== undefined ? ` grade=${result.data.grade}` : ""}${result.data.name !== undefined ? ` name="${result.data.name}"` : ""}`,
+    before: { name: existing.name, deletedAt: existing.deletedAt },
+    after:  { name: updated.name,  deletedAt: updated.deletedAt },
     request: req,
   });
 
-  return NextResponse.json<AuthResponse<typeof updated & { grade?: string | null; fullAccess?: boolean }>>(
+  return NextResponse.json<AuthResponse<typeof updated>>(
     {
       success: true,
-      message: restore ? "User restored" : "User updated",
-      data: after ? { ...updated, ...after } : updated,
+      message: result.data.restore ? "User restored" : "User updated",
+      data: updated,
     },
     { status: 200 }
   );

@@ -14,6 +14,7 @@ import { z } from "zod";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { ALL_ROLES } from "@intellia360/shared/auth/roles";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { recordAudit } from "@/lib/audit";
 import type { AuthResponse, UserRole } from "@intellia360/shared/types/auth";
 
