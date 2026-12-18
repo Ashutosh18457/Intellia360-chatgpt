@@ -71,12 +71,6 @@ npm run seed
 # 5. Start the API and the web app together
 npm run dev
 ```
-
-- Frontend: **http://localhost:3000**
-- API: **http://localhost:4000**
-
-`npm run dev:frontend` / `npm run dev:backend` start one of them.
-
 ### Production build
 
 ```bash
