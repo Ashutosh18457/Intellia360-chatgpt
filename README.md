@@ -324,8 +324,3 @@ Defined in `apps/backend/prisma/schema.prisma` as the `Role` enum:
 | `docs/reports/` | QA and code-quality reports, functional gap analysis |
 | `docs/reference/` | UI reference screenshots |
 | `docs/implementation-plans/` | Implementation plans |
-#   i n t e l l i a 3 6 0 t e s t  
- #   i n t e l l i a 3 6 0 - f i n a l  
- #   i n t e l l i a 3 6 0 - f i n a l  
- #   i n t e l l i a 3 6 0 - f i n a l  
- 
