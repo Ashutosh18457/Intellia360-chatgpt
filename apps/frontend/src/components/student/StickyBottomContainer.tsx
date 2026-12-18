@@ -3,7 +3,16 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Maximize2, Minimize2, RotateCcw } from "lucide-react";
+import {
+  Maximize2,
+  MessageSquare,
+  Minimize2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  RotateCcw,
+} from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 import { useStudentContext } from "@/context/StudentContext";
 import type { AiTutorApplicationStatus, AiTutorCitation } from "@intellia360/shared/types/api/aiTutor";
 import { apiFetch } from "@/lib/api";
@@ -18,6 +27,16 @@ interface ChatMessage {
   /** The daily question limit was reached: offer the membership page. */
   upgrade?: boolean;
 }
+
+interface SessionChat {
+  id: string;
+  title: string;
+  messages: ChatMessage[];
+  lockedWelcomeText: string | null;
+  updatedAt: number;
+}
+
+const MAX_SESSION_CHATS = 20;
 
 interface AITutorResponse {
   success?: boolean;
@@ -35,12 +54,25 @@ function createConversationId(): string {
   return `conv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
+function formatChatTitle(firstQuestion: string): string {
+  const cleaned = firstQuestion.replace(/\s+/g, " ").trim();
+  if (!cleaned) return "New Chat";
+  return cleaned.length > 42 ? `${cleaned.slice(0, 39)}...` : cleaned;
+}
+
+function upsertSessionChat(prev: SessionChat[], entry: SessionChat): SessionChat[] {
+  const withoutCurrent = prev.filter((chat) => chat.id !== entry.id);
+  return [entry, ...withoutCurrent].slice(0, MAX_SESSION_CHATS);
+}
+
 export default function StickyBottomContainer() {
+  const { user } = useAuth();
   const { activeLessonData, currentGrade, gradeReady, xpPoints, learningGems } = useStudentContext();
   const searchParams = useSearchParams();
 
   const [isOpen, setIsOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [inputQuery, setInputQuery] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
@@ -65,13 +97,19 @@ export default function StickyBottomContainer() {
   const grade = gradeReady ? currentGrade : undefined;
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [recentChats, setRecentChats] = useState<SessionChat[]>([]);
   const [lockedWelcomeText, setLockedWelcomeText] = useState<string | null>(null);
 
   const popupRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const conversationEpochRef = useRef(0);
+  const visibleEpochRef = useRef(0);
+  const activeConversationIdRef = useRef(conversationId);
   const previousGradeRef = useRef<string | null>(null);
+  const previousUserIdRef = useRef<string | null | undefined>(undefined);
+
+  activeConversationIdRef.current = conversationId;
 
   const greetingText =
     lockedWelcomeText ??
@@ -82,19 +120,44 @@ export default function StickyBottomContainer() {
   ];
 
   /* -------------------------------
-     Clear local conversation when verified grade switches
+     Clear visible history + rotate conversation when verified grade switches
   -------------------------------- */
   useEffect(() => {
     if (!gradeReady) return;
     if (previousGradeRef.current !== null && previousGradeRef.current !== currentGrade) {
+      visibleEpochRef.current += 1;
       conversationEpochRef.current += 1;
       setConversationId(createConversationId());
       setMessages([]);
+      setRecentChats([]);
       setLockedWelcomeText(null);
       setIsTyping(false);
     }
     previousGradeRef.current = currentGrade;
   }, [currentGrade, gradeReady]);
+
+  /* -------------------------------
+     Clear visible history + rotate conversation when student logs out / switches user
+  -------------------------------- */
+  useEffect(() => {
+    const currentUserId = user?.id ?? null;
+    if (
+      previousUserIdRef.current !== undefined &&
+      previousUserIdRef.current !== currentUserId
+    ) {
+      visibleEpochRef.current += 1;
+      conversationEpochRef.current += 1;
+      setConversationId(createConversationId());
+      setMessages([]);
+      setRecentChats([]);
+      setLockedWelcomeText(null);
+      setInputQuery("");
+      setIsTyping(false);
+      setIsOpen(false);
+      setIsFullscreen(false);
+    }
+    previousUserIdRef.current = currentUserId;
+  }, [user?.id]);
 
   /* -------------------------------
      Auto scroll
@@ -165,13 +228,47 @@ export default function StickyBottomContainer() {
   }, [isOpen, isFullscreen]);
 
   /* -------------------------------
+     CLOSE CHATBOT VIA X BUTTON
+     Removes all temporary visible history (active + Recent Chats)
+     and blocks any stale in-flight response from restoring it,
+     while preserving active conversationId for 3-exchange server memory.
+  -------------------------------- */
+  const handleCloseChatbot = () => {
+    visibleEpochRef.current += 1;
+    setMessages([]);
+    setRecentChats([]);
+    setLockedWelcomeText(null);
+    setIsTyping(false);
+    setIsFullscreen(false);
+    setIsOpen(false);
+  };
+
+  /* -------------------------------
+     SWITCH BETWEEN TEMPORARY SESSION CHATS
+  -------------------------------- */
+  const handleSelectChat = (chat: SessionChat) => {
+    if (isTyping || isResetting) return;
+    setConversationId(chat.id);
+    setMessages(chat.messages);
+    setLockedWelcomeText(chat.lockedWelcomeText);
+    if (typeof window !== "undefined" && window.innerWidth <= 768) {
+      setIsSidebarCollapsed(true);
+    }
+    window.setTimeout(() => {
+      inputRef.current?.focus({ preventScroll: true });
+    }, 30);
+  };
+
+  /* -------------------------------
      NEW CONVERSATION / SERVER RESET
+     Clears active visible history and clears internal server-side AI memory.
   -------------------------------- */
   const handleResetConversation = async () => {
-    if (isTyping || isResetting) return;
-    const prevConversationId = conversationId;
+    if (isResetting) return;
+    visibleEpochRef.current += 1;
     conversationEpochRef.current += 1;
     setIsResetting(true);
+    setIsTyping(false);
     setConversationId(createConversationId());
     setMessages([]);
     setLockedWelcomeText(null);
@@ -182,7 +279,7 @@ export default function StickyBottomContainer() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ conversationId: prevConversationId }),
+        body: JSON.stringify({}),
       });
     } catch (error) {
       console.error("AI Tutor reset error:", error);
@@ -201,17 +298,24 @@ export default function StickyBottomContainer() {
     if (!text || isTyping || isResetting) return;
 
     const requestEpoch = conversationEpochRef.current;
+    const requestVisibleEpoch = visibleEpochRef.current;
     const activeConvId = conversationId;
+    const resolvedWelcomeText = lockedWelcomeText ?? greetingText;
 
     const userMessage: ChatMessage = {
       sender: "user",
       text,
     };
 
+    const nextMessagesWithUser = [...messages, userMessage];
+    const firstUserQuestion =
+      nextMessagesWithUser.find((m) => m.sender === "user")?.text ?? text;
+    const chatTitle = formatChatTitle(firstUserQuestion);
+
     if (lockedWelcomeText === null) {
-      setLockedWelcomeText(greetingText);
+      setLockedWelcomeText(resolvedWelcomeText);
     }
-    setMessages((prev) => [...prev, userMessage]);
+    setMessages(nextMessagesWithUser);
     setInputQuery("");
     setIsTyping(true);
 
@@ -233,8 +337,12 @@ export default function StickyBottomContainer() {
 
       const data: AITutorResponse = await response.json();
 
-      // Ignore stale responses if the student reset or switched grades mid-flight.
-      if (conversationEpochRef.current !== requestEpoch) {
+      // Ignore stale responses if the student closed (X), started a new chat, logged out, switched chats, or switched grades mid-flight.
+      if (
+        conversationEpochRef.current !== requestEpoch ||
+        visibleEpochRef.current !== requestVisibleEpoch ||
+        activeConversationIdRef.current !== activeConvId
+      ) {
         return;
       }
 
@@ -242,32 +350,57 @@ export default function StickyBottomContainer() {
         throw new Error("AI Tutor response unavailable");
       }
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          sender: "bot",
-          text: data.answer as string,
-          citations: data.citations ?? [],
-          status: data.status,
-          upgrade: data.requiresPurchase === true && data.accessAllowed === false,
-        },
-      ]);
+      const assistantMessage: ChatMessage = {
+        sender: "bot",
+        text: data.answer as string,
+        citations: data.citations ?? [],
+        status: data.status,
+        upgrade: data.requiresPurchase === true && data.accessAllowed === false,
+      };
+      const completedMessages = [...nextMessagesWithUser, assistantMessage];
+
+      setMessages(completedMessages);
+      setRecentChats((prev) =>
+        upsertSessionChat(prev, {
+          id: activeConvId,
+          title: prev.find((c) => c.id === activeConvId)?.title ?? chatTitle,
+          messages: completedMessages,
+          lockedWelcomeText: resolvedWelcomeText,
+          updatedAt: Date.now(),
+        })
+      );
     } catch (error) {
-      if (conversationEpochRef.current !== requestEpoch) {
+      if (
+        conversationEpochRef.current !== requestEpoch ||
+        visibleEpochRef.current !== requestVisibleEpoch ||
+        activeConversationIdRef.current !== activeConvId
+      ) {
         return;
       }
       console.error("AI Tutor error:", error);
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          sender: "bot",
-          text:
-            "Oops! 🤖 I couldn't connect right now. Please try again in a moment. 💫",
-        },
-      ]);
+      const errorMessage: ChatMessage = {
+        sender: "bot",
+        text:
+          "Oops! 🤖 I couldn't connect right now. Please try again in a moment. 💫",
+      };
+      const updatedWithError = [...nextMessagesWithUser, errorMessage];
+
+      setMessages(updatedWithError);
+      setRecentChats((prev) =>
+        upsertSessionChat(prev, {
+          id: activeConvId,
+          title: prev.find((c) => c.id === activeConvId)?.title ?? chatTitle,
+          messages: updatedWithError,
+          lockedWelcomeText: resolvedWelcomeText,
+          updatedAt: Date.now(),
+        })
+      );
     } finally {
-      if (conversationEpochRef.current === requestEpoch) {
+      if (
+        conversationEpochRef.current === requestEpoch &&
+        visibleEpochRef.current === requestVisibleEpoch
+      ) {
         setIsTyping(false);
       }
     }
@@ -298,259 +431,352 @@ export default function StickyBottomContainer() {
           aria-modal={isFullscreen}
           aria-label="Intellia AI Tutor"
         >
+          <div className="ai-fullscreen-workspace">
+            {/* Full-screen only temporary conversation sidebar */}
+            {isFullscreen && (
+              <aside
+                className={`ai-tutor-sidebar${isSidebarCollapsed ? " collapsed" : ""}`}
+                aria-label="Conversation sidebar"
+                aria-hidden={isSidebarCollapsed}
+              >
+                <div className="ai-sidebar-top">
+                  <div className="ai-sidebar-brand">
+                    <span className="ai-sidebar-brand-dot" aria-hidden="true" />
+                    <span>Chats</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="ai-sidebar-collapse-btn"
+                    onClick={() => setIsSidebarCollapsed(true)}
+                    title="Collapse sidebar"
+                    aria-label="Collapse sidebar"
+                  >
+                    <PanelLeftClose size={16} aria-hidden="true" />
+                  </button>
+                </div>
 
-          {/* =================================================
-              HEADER
-          ================================================== */}
-          <header className="ai-gamified-header">
-
-            <div className="ai-header-background-glow" />
-
-            <div className="ai-header-main">
-
-              {/* Robot */}
-              <div className="ai-header-robot">
-                <RobotMascotSvg />
-                <span className="ai-online-dot" />
-                <span className="robot-sparkle sparkle-1">✦</span>
-                <span className="robot-sparkle sparkle-2">✦</span>
-              </div>
-
-              {/* Title */}
-              <div className="ai-header-title">
-                <h2>
-                  Intellia AI Tutor
-                  <span>✨</span>
-                </h2>
-
-                <p>
-                  Your learning buddy 🚀
-                  <span className="ai-live">
-                    ● Online
-                  </span>
-                </p>
-              </div>
-
-              {/* Header actions: New conversation + Expand/Restore + Close */}
-              <div className="ai-header-actions">
                 <button
                   type="button"
-                  className="ai-reset-button"
+                  className="ai-sidebar-new-chat"
                   onClick={() => void handleResetConversation()}
-                  disabled={isTyping || isResetting}
-                  title="New conversation"
-                  aria-label="New conversation"
+                  disabled={isResetting}
                 >
-                  <RotateCcw size={15} aria-hidden="true" />
+                  <Plus size={16} aria-hidden="true" />
+                  <span>New Chat</span>
                 </button>
 
-                <button
-                  type="button"
-                  className="ai-fullscreen-button"
-                  onClick={() => setIsFullscreen((prev) => !prev)}
-                  title={isFullscreen ? "Restore compact window" : "Expand to full screen"}
-                  aria-label={isFullscreen ? "Restore compact window" : "Expand to full screen"}
-                >
-                  {isFullscreen ? (
-                    <Minimize2 size={17} aria-hidden="true" />
+                <div className="ai-sidebar-section-label">Recent Chats</div>
+
+                <div className="ai-sidebar-chats">
+                  {recentChats.length === 0 ? (
+                    <div className="ai-sidebar-empty">
+                      Ask a question to start a temporary chat in this session.
+                    </div>
                   ) : (
-                    <Maximize2 size={17} aria-hidden="true" />
+                    <ul className="ai-recent-chats-list" role="list">
+                      {recentChats.map((chat) => {
+                        const isActive = chat.id === conversationId && messages.length > 0;
+                        return (
+                          <li key={chat.id}>
+                            <button
+                              type="button"
+                              className={`ai-recent-chat-item${isActive ? " active" : ""}`}
+                              onClick={() => handleSelectChat(chat)}
+                              disabled={isTyping || isResetting}
+                              title={chat.title}
+                              aria-current={isActive ? "page" : undefined}
+                            >
+                              <MessageSquare size={14} aria-hidden="true" />
+                              <span className="ai-recent-chat-title">{chat.title}</span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
                   )}
-                </button>
-
-                <button
-                  type="button"
-                  className="ai-close-button"
-                  onClick={() => setIsOpen(false)}
-                  title="Close AI Tutor"
-                  aria-label="Close AI Tutor"
-                >
-                  ×
-                </button>
-              </div>
-            </div>
-
-            {/* Stats */}
-            <div className="ai-stats-row">
-
-              <div className="ai-stat level-stat">
-                <span>🏆</span>
-                <div>
-                  <small>Level</small>
-                  <strong>2</strong>
                 </div>
-              </div>
 
-              <div className="ai-stat">
-                <span>⭐</span>
-                <div>
-                  <small>XP</small>
-                  <strong>{xpPoints}</strong>
+                <div className="ai-sidebar-footer-note">
+                  Temporary session history &bull; Clears on close
                 </div>
-              </div>
+              </aside>
+            )}
 
-              <div className="ai-stat">
-                <span>💎</span>
-                <div>
-                  <small>Gems</small>
-                  <strong>{learningGems}</strong>
-                </div>
-              </div>
+            {isFullscreen && !isSidebarCollapsed && (
+              <button
+                type="button"
+                className="ai-sidebar-mobile-backdrop"
+                onClick={() => setIsSidebarCollapsed(true)}
+                aria-label="Close sidebar"
+              />
+            )}
 
-            </div>
-          </header>
+            <div className="ai-fullscreen-main">
+              {/* =================================================
+                  HEADER
+              ================================================== */}
+              <header className="ai-gamified-header">
 
+                <div className="ai-header-background-glow" />
 
-          {/* =================================================
-              CHAT BODY
-          ================================================== */}
-          <main className="ai-chat-body">
-
-            {/* Decorative stars */}
-            <div className="chat-star star-a">✦</div>
-            <div className="chat-star star-b">✧</div>
-            <div className="chat-star star-c">✦</div>
-            <div className="chat-star star-d">✧</div>
-
-            <div className="ai-messages">
-
-              {displayedMessages.map((msg, idx) => (
-                <div
-                  key={`${msg.sender}-${idx}`}
-                  className={`ai-message-row ${msg.sender}`}
-                >
-
-                  {/* AI avatar */}
-                  {msg.sender === "bot" && (
-                    <div className="ai-message-avatar">
-                      <RobotMascotSvg />
-                    </div>
-                  )}
-
-                  <div className="ai-message-wrapper">
-
-                    <div className="ai-message-name">
-                      {msg.sender === "bot"
-                        ? "Intellia AI"
-                        : "You"}
-                    </div>
-
-                    <div
-                      className={`ai-message-bubble ${msg.sender === "bot"
-                          ? "ai-bubble"
-                          : "user-bubble"
-                        }`}
+                <div className="ai-header-main">
+                  {isFullscreen && isSidebarCollapsed && (
+                    <button
+                      type="button"
+                      className="ai-sidebar-expand-btn"
+                      onClick={() => setIsSidebarCollapsed(false)}
+                      title="Expand sidebar"
+                      aria-label="Expand sidebar"
                     >
-                      {msg.text}
-                      {msg.upgrade && (
-                        <>
-                          {" "}
-                          <Link href="/student/membership" style={{ fontWeight: 700, textDecoration: "underline" }}>
-                            See membership plans →
-                          </Link>
-                        </>
-                      )}
-                    </div>
+                      <PanelLeftOpen size={17} aria-hidden="true" />
+                    </button>
+                  )}
 
+                  {/* Robot */}
+                  <div className="ai-header-robot">
+                    <RobotMascotSvg />
+                    <span className="ai-online-dot" />
+                    <span className="robot-sparkle sparkle-1">✦</span>
+                    <span className="robot-sparkle sparkle-2">✦</span>
                   </div>
 
-                  {/* User avatar */}
-                  {msg.sender === "user" && (
-                    <div className="user-message-avatar">
-                      👦
+                  {/* Title */}
+                  <div className="ai-header-title">
+                    <h2>
+                      Intellia AI Tutor
+                      <span>✨</span>
+                    </h2>
+
+                    <p>
+                      Your learning buddy 🚀
+                      <span className="ai-live">
+                        ● Online
+                      </span>
+                    </p>
+                  </div>
+
+                  {/* Header actions: New conversation + Expand/Restore + Close */}
+                  <div className="ai-header-actions">
+                    <button
+                      type="button"
+                      className="ai-reset-button"
+                      onClick={() => void handleResetConversation()}
+                      disabled={isResetting}
+                      title="New conversation"
+                      aria-label="New conversation"
+                    >
+                      <RotateCcw size={15} aria-hidden="true" />
+                    </button>
+
+                    <button
+                      type="button"
+                      className="ai-fullscreen-button"
+                      onClick={() => setIsFullscreen((prev) => !prev)}
+                      title={isFullscreen ? "Restore compact window" : "Expand to full screen"}
+                      aria-label={isFullscreen ? "Restore compact window" : "Expand to full screen"}
+                    >
+                      {isFullscreen ? (
+                        <Minimize2 size={17} aria-hidden="true" />
+                      ) : (
+                        <Maximize2 size={17} aria-hidden="true" />
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      className="ai-close-button"
+                      onClick={handleCloseChatbot}
+                      title="Close AI Tutor"
+                      aria-label="Close AI Tutor"
+                    >
+                      ×
+                    </button>
+                  </div>
+                </div>
+
+                {/* Stats */}
+                <div className="ai-stats-row">
+
+                  <div className="ai-stat level-stat">
+                    <span>🏆</span>
+                    <div>
+                      <small>Level</small>
+                      <strong>2</strong>
                     </div>
-                  )}
+                  </div>
+
+                  <div className="ai-stat">
+                    <span>⭐</span>
+                    <div>
+                      <small>XP</small>
+                      <strong>{xpPoints}</strong>
+                    </div>
+                  </div>
+
+                  <div className="ai-stat">
+                    <span>💎</span>
+                    <div>
+                      <small>Gems</small>
+                      <strong>{learningGems}</strong>
+                    </div>
+                  </div>
 
                 </div>
-              ))}
+              </header>
 
 
               {/* =================================================
-                  TYPING
+                  CHAT BODY
               ================================================== */}
-              {isTyping && (
-                <div className="ai-message-row bot">
+              <main className="ai-chat-body">
 
-                  <div className="ai-message-avatar">
-                    <RobotMascotSvg />
-                  </div>
+                {/* Decorative stars */}
+                <div className="chat-star star-a">✦</div>
+                <div className="chat-star star-b">✧</div>
+                <div className="chat-star star-c">✦</div>
+                <div className="chat-star star-d">✧</div>
 
-                  <div className="ai-message-wrapper">
+                <div className="ai-messages">
 
-                    <div className="ai-message-name">
-                      Intellia AI is thinking...
+                  {displayedMessages.map((msg, idx) => (
+                    <div
+                      key={`${msg.sender}-${idx}`}
+                      className={`ai-message-row ${msg.sender}`}
+                    >
+
+                      {/* AI avatar */}
+                      {msg.sender === "bot" && (
+                        <div className="ai-message-avatar">
+                          <RobotMascotSvg />
+                        </div>
+                      )}
+
+                      <div className="ai-message-wrapper">
+
+                        <div className="ai-message-name">
+                          {msg.sender === "bot"
+                            ? "Intellia AI"
+                            : "You"}
+                        </div>
+
+                        <div
+                          className={`ai-message-bubble ${msg.sender === "bot"
+                              ? "ai-bubble"
+                              : "user-bubble"
+                            }`}
+                        >
+                          {msg.text}
+                          {msg.upgrade && (
+                            <>
+                              {" "}
+                              <Link href="/student/membership" style={{ fontWeight: 700, textDecoration: "underline" }}>
+                                See membership plans →
+                              </Link>
+                            </>
+                          )}
+                        </div>
+
+                      </div>
+
+                      {/* User avatar */}
+                      {msg.sender === "user" && (
+                        <div className="user-message-avatar">
+                          👦
+                        </div>
+                      )}
+
                     </div>
+                  ))}
 
-                    <div className="ai-message-bubble ai-bubble typing-bubble">
 
-                      <span />
-                      <span />
-                      <span />
+                  {/* =================================================
+                      TYPING
+                  ================================================== */}
+                  {isTyping && (
+                    <div className="ai-message-row bot">
+
+                      <div className="ai-message-avatar">
+                        <RobotMascotSvg />
+                      </div>
+
+                      <div className="ai-message-wrapper">
+
+                        <div className="ai-message-name">
+                          Intellia AI is thinking...
+                        </div>
+
+                        <div className="ai-message-bubble ai-bubble typing-bubble">
+
+                          <span />
+                          <span />
+                          <span />
+
+                        </div>
+
+                      </div>
 
                     </div>
+                  )}
 
-                  </div>
+                  <div ref={messagesEndRef} />
 
                 </div>
-              )}
+              </main>
 
-              <div ref={messagesEndRef} />
+
+              {/* =================================================
+                  INPUT
+              ================================================== */}
+              <footer className="ai-chat-footer">
+
+                <div className="ai-input-container">
+
+                  <span className="input-sparkle">
+                    ✨
+                  </span>
+
+                  <input
+                    ref={inputRef}
+                    type="text"
+                    value={inputQuery}
+                    onChange={(e) =>
+                      setInputQuery(e.target.value)
+                    }
+                    onKeyDown={handleKeyDown}
+                    disabled={isTyping}
+                    placeholder={
+                      isTyping
+                        ? "Intellia is thinking..."
+                        : "Ask your question..."
+                    }
+                  />
+
+                  <button
+                    type="button"
+                    className="ai-send-button"
+                    onClick={() => handleSend()}
+                    disabled={
+                      !inputQuery.trim() || isTyping
+                    }
+                    aria-label="Send"
+                  >
+                    {isTyping ? "⏳" : "➤"}
+                  </button>
+
+                </div>
+
+                <div className="ai-footer-text">
+                  <span>🧠 Learn</span>
+                  <i>•</i>
+                  <span>💡 Ask</span>
+                  <i>•</i>
+                  <span>🚀 Grow</span>
+                </div>
+
+              </footer>
 
             </div>
-          </main>
-
-
-          {/* =================================================
-              INPUT
-          ================================================== */}
-          <footer className="ai-chat-footer">
-
-            <div className="ai-input-container">
-
-              <span className="input-sparkle">
-                ✨
-              </span>
-
-              <input
-                ref={inputRef}
-                type="text"
-                value={inputQuery}
-                onChange={(e) =>
-                  setInputQuery(e.target.value)
-                }
-                onKeyDown={handleKeyDown}
-                disabled={isTyping}
-                placeholder={
-                  isTyping
-                    ? "Intellia is thinking..."
-                    : "Ask your question..."
-                }
-              />
-
-              <button
-                type="button"
-                className="ai-send-button"
-                onClick={() => handleSend()}
-                disabled={
-                  !inputQuery.trim() || isTyping
-                }
-                aria-label="Send"
-              >
-                {isTyping ? "⏳" : "➤"}
-              </button>
-
-            </div>
-
-            <div className="ai-footer-text">
-              <span>🧠 Learn</span>
-              <i>•</i>
-              <span>💡 Ask</span>
-              <i>•</i>
-              <span>🚀 Grow</span>
-            </div>
-
-          </footer>
-
+          </div>
         </div>
       )}
 

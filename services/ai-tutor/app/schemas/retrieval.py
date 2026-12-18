@@ -3,7 +3,7 @@
 import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.schemas.knowledge import GradeId, VALID_GRADES
 
@@ -53,6 +53,49 @@ def _clean_optional_filter(value: str | None, field_name: str) -> str | None:
     return cleaned
 
 
+class ConversationHistoryTurn(BaseModel):
+    """Single validated conversational turn passed as untrusted context."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    role: Literal["user", "assistant"]
+    content: str = Field(..., min_length=1, max_length=1000)
+
+    @field_validator("content")
+    @classmethod
+    def validate_turn_content(cls, value: str) -> str:
+        if "\x00" in value:
+            raise ValueError("conversation_history content must not contain null bytes.")
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("conversation_history content must not be empty.")
+        return cleaned
+
+
+def validate_conversation_history_turns(
+    history: list[ConversationHistoryTurn],
+) -> None:
+    """Verify bounded alternating user/assistant pairs without modifying content."""
+    if not history:
+        return
+    if len(history) % 2 != 0:
+        raise ValueError(
+            "conversation_history must contain complete alternating user/assistant pairs."
+        )
+    total_chars = 0
+    for idx, turn in enumerate(history):
+        expected_role = "user" if idx % 2 == 0 else "assistant"
+        if turn.role != expected_role:
+            raise ValueError(
+                "conversation_history must start with 'user' and alternate strictly with 'assistant'."
+            )
+        total_chars += len(turn.content)
+    if total_chars > 4000:
+        raise ValueError(
+            "Total conversation_history character count exceeds maximum bound (4000)."
+        )
+
+
 class RetrievalRequest(BaseModel):
     """Strict input contract for grade-isolated curriculum retrieval."""
 
@@ -67,6 +110,10 @@ class RetrievalRequest(BaseModel):
     request_id: str | None = None
     top_k: int | None = Field(default=None, ge=1, le=20)
     min_score: float | None = Field(default=None, ge=0.0, le=1.0)
+    conversation_history: list[ConversationHistoryTurn] = Field(
+        default_factory=list,
+        max_length=6,
+    )
 
     @field_validator("verified_selected_grade", mode="before")
     @classmethod
@@ -120,6 +167,11 @@ class RetrievalRequest(BaseModel):
             )
         return cleaned
 
+    @model_validator(mode="after")
+    def validate_history(self) -> "RetrievalRequest":
+        validate_conversation_history_turns(self.conversation_history)
+        return self
+
 
 class ProcessedQuery(BaseModel):
     """Normalized student query validated against conservative length and token bounds."""
@@ -128,6 +180,10 @@ class ProcessedQuery(BaseModel):
     normalized_question: str
     retrieval_query: str = ""
     arithmetic_operations: list[str] = Field(default_factory=list)
+    contextualized: bool = False
+    context_topic: str | None = None
+    clarification_required: bool = False
+    clarification_message: str | None = None
     char_count: int = Field(..., ge=1)
     word_count: int = Field(..., ge=1)
     estimated_token_count: int = Field(..., ge=1)
@@ -211,3 +267,4 @@ class RetrievalResponse(BaseModel):
     total_latency_ms: float = Field(default=0.0, ge=0.0)
     warnings: list[str] = Field(default_factory=list)
     error_code: str | None = None
+    clarification_message: str | None = None

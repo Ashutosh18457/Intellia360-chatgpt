@@ -2,7 +2,7 @@
 
 Independent Python 3.12+ FastAPI RAG microservice powering the **Intellia360 AI Tutor**.
 
-> **Current Status (Phase 8 — GitHub Handover Ready):** Implements deterministic conversational/identity routing, arithmetic concept query expansion, grade-isolated Qdrant retrieval (`RETRIEVAL_MIN_SCORE=0.65`), Gemini embeddings (`gemini-embedding-001`, `768` dims), grounded generation (`gemini-3.5-flash-lite` + optional Groq provider), HMAC-SHA256 internal service authentication, production dataset-tier enforcement, and full Next.js website integration with server-managed 3-exchange conversation memory.
+> **Current Status (Phase 10.2 — Handover Ready):** Implements deterministic conversational/identity routing, context-aware follow-up RAG retrieval (`conversation_query_builder.py`), arithmetic concept query expansion, grade-isolated Qdrant retrieval (`RETRIEVAL_MIN_SCORE=0.65`), Gemini embeddings (`gemini-embedding-001`, `768` dims), grounded generation (`gemini-3.5-flash-lite` + optional Groq provider), HMAC-SHA256 internal authentication, server-managed 3-exchange memory, and the full-screen temporary AI Tutor conversation sidebar (`StickyBottomContainer.tsx`).
 
 See also:
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — Pipeline design, isolation, memory, and arithmetic retrieval.
@@ -23,7 +23,7 @@ services/ai-tutor/
 │   │   ├── health.py                # /health/live and /health/ready diagnostics
 │   │   └── tutor.py                 # Internal POST /v1/tutor/ask endpoint & concurrency bounds
 │   ├── conversation/                # Rule-based greetings & Intellia identity router
-│   ├── rag/                         # Embedder, Qdrant store, arithmetic expansion, retriever
+│   ├── rag/                         # Embedder, Qdrant store, context-aware & arithmetic queries, retriever
 │   ├── llm/                         # Gemini / Groq provider adapters & token budgeting
 │   ├── generation/                  # Prompt builder, answer/grounding/safety validators
 │   ├── ingestion/                   # Extractor, cleaner, chunker, registry, CLI pipeline
@@ -34,7 +34,7 @@ services/ai-tutor/
 ├── prompts/
 │   └── student_tutor_system.txt     # Grounding, language, citation & refusal instructions
 ├── scripts/                         # Preparation, ingestion, inspection & eval CLIs
-├── tests/                           # 300 automated offline/mocked unit & integration tests
+├── tests/                           # 306 automated offline/mocked unit & integration tests
 ├── .env.example                     # Safe configuration template (no real secrets)
 ├── docker-compose.yml               # Optional local Qdrant Server container
 └── pyproject.toml                   # Python >=3.12 package & dependency manifest
@@ -132,6 +132,21 @@ python scripts/ingest_document.py --manifest <manifest.json> --execute --reconci
 python scripts/list_documents.py
 python scripts/inspect_vector_store.py
 ```
+
+---
+
+## Conversation Sidebar & Memory Limitations
+
+- **Full-Screen Temporary Sidebar (`apps/frontend/src/components/student/StickyBottomContainer.tsx`):**
+  - Renders only in full-screen mode (`100vw × 100dvh`), keeping the original compact widget (`430px`) unchanged.
+  - Supports **New Chat**, **Recent Chats** (live React state only — never persisted in MongoDB, `localStorage`, or `sessionStorage`), and **Collapse / Expand** controls.
+  - Collapsing the sidebar or switching compact ↔ full-screen preserves visible React history; closing with **X** removes all visible history so reopening starts on a fresh welcome screen while retaining the active `conversationId` for server memory continuity.
+- **Context-Aware Follow-Up Retrieval (`app/rag/conversation_query_builder.py`):**
+  - Resolves topicless follow-up questions (*"Give me an example."*, *"Explain it more simply."*, *"Tell me more."*, *"Why?"*) deterministically from prior safe `user` turns without extra LLM query-rewriting calls, prioritizing new topics whenever introduced and requesting clarification (`0` embedding/LLM calls) when no reliable topic exists.
+- **Three-Exchange Memory Limitation:**
+  - Backend memory (`apps/backend/src/lib/ai/tutorMemory.ts`) retains at most the **last 3 completed Q&A pairs** (`6` turns, `4000` chars max, `30`-minute idle TTL, `500` bucket cap).
+  - Once an earlier topic rolls out of that 3-exchange window and only topicless follow-ups remain, the tutor asks for clarification instead of guessing context or promoting previous AI replies into curriculum sources.
+  - **New Chat** (`/api/student/ai-tutor/reset`), **grade changes**, and **logout** (`/api/auth/logout`) clear both visible React history and server-side memory while rejecting stale in-flight responses.
 
 ---
 

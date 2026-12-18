@@ -5,7 +5,25 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.schemas.llm import LLMProviderName, TokenCountSource
-from app.schemas.retrieval import RetrievalStatus, SourceCitation, _REQUEST_ID_RE, _clean_optional_filter, _SUBJECT_FILTER_RE
+from app.schemas.retrieval import (
+    ConversationHistoryTurn,
+    RetrievalStatus,
+    SourceCitation,
+    _REQUEST_ID_RE,
+    _clean_optional_filter,
+    _SUBJECT_FILTER_RE,
+    validate_conversation_history_turns,
+)
+
+__all__ = [
+    "AnswerValidationResult",
+    "BuiltPrompt",
+    "ConversationHistoryTurn",
+    "GenerationRequest",
+    "GenerationResponse",
+    "GenerationStatus",
+    "GroundingCheckResult",
+]
 
 GenerationStatus = Literal[
     "success",
@@ -22,25 +40,6 @@ GenerationStatus = Literal[
     "request_timeout",
     "service_overloaded",
 ]
-
-
-class ConversationHistoryTurn(BaseModel):
-    """Single validated conversational turn passed as untrusted context."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    role: Literal["user", "assistant"]
-    content: str = Field(..., min_length=1, max_length=1000)
-
-    @field_validator("content")
-    @classmethod
-    def validate_turn_content(cls, value: str) -> str:
-        if "\x00" in value:
-            raise ValueError("conversation_history content must not contain null bytes.")
-        cleaned = value.strip()
-        if not cleaned:
-            raise ValueError("conversation_history content must not be empty.")
-        return cleaned
 
 
 class GenerationRequest(BaseModel):
@@ -110,25 +109,7 @@ class GenerationRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_alternating_history(self) -> "GenerationRequest":
-        history = self.conversation_history
-        if not history:
-            return self
-        if len(history) % 2 != 0:
-            raise ValueError(
-                "conversation_history must contain complete alternating user/assistant pairs."
-            )
-        total_chars = 0
-        for idx, turn in enumerate(history):
-            expected_role = "user" if idx % 2 == 0 else "assistant"
-            if turn.role != expected_role:
-                raise ValueError(
-                    "conversation_history must start with 'user' and alternate strictly with 'assistant'."
-                )
-            total_chars += len(turn.content)
-        if total_chars > 4000:
-            raise ValueError(
-                "Total conversation_history character count exceeds maximum bound (4000)."
-            )
+        validate_conversation_history_turns(self.conversation_history)
         return self
 
 

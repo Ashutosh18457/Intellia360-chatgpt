@@ -134,19 +134,22 @@ class CurriculumAnswerGenerator:
                 warnings=list(retrieval.warnings),
             )
         if retrieval.status == "insufficient_context":
+            clarification = getattr(retrieval, "clarification_message", None)
+            default_insufficient = (
+                f"I could not find enough relevant information in the Grade {retrieval.verified_grade} "
+                "curriculum materials to answer this question accurately."
+            )
             return GenerationResponse(
                 request_id=retrieval.request_id,
                 status="insufficient_context",
                 verified_grade=retrieval.verified_grade,
-                answer=(
-                    f"I could not find enough relevant information in the Grade {retrieval.verified_grade} "
-                    "curriculum materials to answer this question accurately."
-                ),
+                answer=clarification or default_insufficient,
                 citations=[],
                 retrieval_status=retrieval.status,
                 retrieval_latency_ms=retrieval.total_latency_ms,
                 total_latency_ms=total_ms,
                 warnings=list(retrieval.warnings),
+                error_code=retrieval.error_code,
             )
         if retrieval.status == "invalid_query":
             return GenerationResponse(
@@ -268,6 +271,7 @@ class CurriculumAnswerGenerator:
             chapter=req.chapter,
             lesson=req.lesson,
             topic=req.topic,
+            conversation_history=req.conversation_history,
         )
 
         # 1. Always execute authoritative GradeIsolatedRetriever first

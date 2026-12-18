@@ -237,9 +237,16 @@ class GradeIsolatedRetriever:
         )
         candidate_k = max(self.settings.RETRIEVAL_CANDIDATE_K, effective_top_k)
 
-        # 1. Conservative query normalization & length validation
+        # 1. Conservative query normalization, context resolution & length validation
         try:
-            processed_query = self.query_processor.process(req.question)
+            proc_sig = inspect.signature(self.query_processor.process)
+            if "conversation_history" in proc_sig.parameters:
+                processed_query = self.query_processor.process(
+                    req.question,
+                    conversation_history=req.conversation_history,
+                )
+            else:
+                processed_query = self.query_processor.process(req.question)
         except QueryValidationError as exc:
             return RetrievalResponse(
                 request_id=request_id,
@@ -313,6 +320,29 @@ class GradeIsolatedRetriever:
                     similarity_threshold=effective_min_score,
                     total_latency_ms=round((time.perf_counter() - started) * 1000, 2),
                     warnings=[empty_msg],
+                )
+
+            # 4b. Topicless follow-up without any reliable topic in memory -> request clarification (zero embedding/LLM calls)
+            if processed_query.clarification_required:
+                return RetrievalResponse(
+                    request_id=request_id,
+                    status="insufficient_context",
+                    verified_grade=req.verified_selected_grade,
+                    normalized_question=processed_query.normalized_question,
+                    context="",
+                    citations=[],
+                    retrieved_chunks=[],
+                    candidate_count=0,
+                    accepted_chunk_count=0,
+                    rejected_chunk_count=0,
+                    similarity_threshold=effective_min_score,
+                    context_token_estimate=0,
+                    total_latency_ms=round((time.perf_counter() - started) * 1000, 2),
+                    warnings=[
+                        "Follow-up request had no reliable educational topic in prior conversation history."
+                    ],
+                    error_code="FOLLOW_UP_NEEDS_TOPIC",
+                    clarification_message=processed_query.clarification_message,
                 )
 
             # 5. Query embedding (RETRIEVAL_QUERY via GeminiEmbeddingProvider)

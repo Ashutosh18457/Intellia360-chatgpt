@@ -1,5 +1,6 @@
 """Conservative student query normalization and validation without LLM rewriting."""
 
+from collections.abc import Sequence
 import re
 import unicodedata
 
@@ -7,8 +8,9 @@ from tokenizers import Tokenizer
 
 from app.config import Settings, get_settings
 from app.ingestion.chunker import load_hf_tokenizer
+from app.rag.conversation_query_builder import build_context_aware_retrieval_query
 from app.rag.math_query_expansion import expand_arithmetic_retrieval_query
-from app.schemas.retrieval import ProcessedQuery
+from app.schemas.retrieval import ConversationHistoryTurn, ProcessedQuery
 
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ufffd]")
 _HORIZONTAL_SPACE_RE = re.compile(r"[ \t]+")
@@ -85,8 +87,13 @@ class QueryProcessor:
         tokenizer = self._get_tokenizer()
         return len(tokenizer.encode(text, add_special_tokens=True).ids)
 
-    def process(self, raw_question: str) -> ProcessedQuery:
-        """Validate character limits, normalize text conservatively, and check token bounds."""
+    def process(
+        self,
+        raw_question: str,
+        *,
+        conversation_history: Sequence[ConversationHistoryTurn] | None = None,
+    ) -> ProcessedQuery:
+        """Validate character limits, normalize text conservatively, and build retrieval query."""
         normalized = normalize_question(raw_question)
         char_count = len(normalized)
         if char_count > self.settings.RETRIEVAL_MAX_QUERY_CHARS:
@@ -111,6 +118,11 @@ class QueryProcessor:
         expansion = expand_arithmetic_retrieval_query(normalized)
         retrieval_query = expansion.retrieval_query or normalized
         arithmetic_ops = list(expansion.operations)
+        contextualized = False
+        context_topic: str | None = None
+        clarification_required = False
+        clarification_message: str | None = None
+
         if expansion.expanded:
             if (
                 len(retrieval_query) > self.settings.RETRIEVAL_MAX_QUERY_CHARS
@@ -118,12 +130,33 @@ class QueryProcessor:
             ):
                 retrieval_query = normalized
                 arithmetic_ops = []
+        else:
+            ctx = build_context_aware_retrieval_query(
+                normalized,
+                conversation_history=conversation_history,
+            )
+            if ctx.clarification_required:
+                clarification_required = True
+                clarification_message = ctx.clarification_message
+            elif ctx.contextualized and ctx.retrieval_query:
+                if (
+                    len(ctx.retrieval_query) <= self.settings.RETRIEVAL_MAX_QUERY_CHARS
+                    and self.estimate_tokens(ctx.retrieval_query) <= self.settings.RETRIEVAL_MAX_QUERY_TOKENS
+                ):
+                    retrieval_query = ctx.retrieval_query
+                    arithmetic_ops = list(ctx.arithmetic_operations)
+                    contextualized = True
+                    context_topic = ctx.topic_source_question
 
         return ProcessedQuery(
             raw_question=raw_question,
             normalized_question=normalized,
             retrieval_query=retrieval_query,
             arithmetic_operations=arithmetic_ops,
+            contextualized=contextualized,
+            context_topic=context_topic,
+            clarification_required=clarification_required,
+            clarification_message=clarification_message,
             char_count=char_count,
             word_count=len(normalized.split()),
             estimated_token_count=max(1, estimated_tokens),
