@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { literalSearch, notArchived } from "@/lib/db-filters";
 import { computeSchoolCounts, normSchoolKey } from "@/lib/admin/school-stats";
 import { recordAudit } from "@/lib/audit";

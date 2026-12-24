@@ -127,27 +127,26 @@ Never commit real values. `.gitignore` excludes every `.env*` file except the
 
 ## Run the project with Docker
 
-Docker Compose starts MongoDB, the API, the frontend, and the Python AI Tutor
-service in development mode. Before starting for the first time, copy
-`services/ai-tutor/.env.example` to `services/ai-tutor/.env`, set
-`GEMINI_API_KEY`, and set `AI_SERVICE_SHARED_SECRET` to the same value used by
-the backend. From the repository root, run:
+Docker Compose starts MongoDB, the API, the frontend, and the Python AI Tutor.
+Before the first start, copy `services/ai-tutor/.env.example` to
+`services/ai-tutor/.env`, set `GEMINI_API_KEY`, and set
+`AI_SERVICE_SHARED_SECRET` to the same value as the backend configuration.
+From the repository root, run:
 
 ```bash
-docker compose up
+docker compose up --build
 ```
 
 Open **http://localhost:3000** for the app. The API is available at
 **http://localhost:4000** and the AI Tutor health endpoint at
-**http://localhost:8000/health/ready**. Compose installs the npm workspaces and
-Python service dependencies on first start. MongoDB and tutor data persist
-across restarts. Stop the services with `Ctrl+C` or `docker compose down`.
+**http://localhost:8000/health/ready**. MongoDB and tutor data persist across
+restarts. Stop the services with `Ctrl+C` or `docker compose down`.
 
-This local setup uses a single-node MongoDB replica set without authentication;
-MongoDB is published only on localhost. The app also uses a placeholder JWT
-secret. These defaults are for local development only. Configure real email,
-Google sign-in, or payment credentials in the `app` service environment if you
-need those integrations. Do not use these local defaults for deployment.
+The local setup uses a single-node MongoDB replica set without authentication;
+MongoDB is published only on localhost. The app uses a placeholder JWT secret.
+These defaults are for local development only. Configure real email, Google
+sign-in, and payment credentials through local environment files as needed.
+Never commit real values.
 
 ---
 
@@ -334,8 +333,3 @@ Defined in `apps/backend/prisma/schema.prisma` as the `Role` enum:
 | `docs/reports/` | QA and code-quality reports, functional gap analysis |
 | `docs/reference/` | UI reference screenshots |
 | `docs/implementation-plans/` | Implementation plans |
-#   i n t e l l i a 3 6 0 t e s t  
- #   i n t e l l i a 3 6 0 - f i n a l  
- #   i n t e l l i a 3 6 0 - f i n a l  
- #   i n t e l l i a 3 6 0 - f i n a l  
- 

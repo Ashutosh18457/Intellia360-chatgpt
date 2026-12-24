@@ -63,7 +63,7 @@ export async function GET(request: Request, { params }: Params) {
 
       // An adaptive quiz cannot be re-derived at grading time, so it is only
       // served once its session exists.
-      const quizSession = await createQuizSession(db, {
+      const quizSession = await createQuizSession(db as unknown as import("@/lib/adaptive/quiz-session").SessionDb, {
         userId: session.userId,
         grade: state.grade,
         quizId,
@@ -106,7 +106,7 @@ export async function GET(request: Request, { params }: Params) {
 
       // Every serve writes new questions, so — like an adaptive quiz — a test
       // is only served once its session pins them for grading.
-      const quizSession = await createQuizSession(db, {
+      const quizSession = await createQuizSession(db as unknown as import("@/lib/adaptive/quiz-session").SessionDb, {
         userId: session.userId,
         grade: topic.grade,
         quizId,
@@ -139,7 +139,7 @@ export async function GET(request: Request, { params }: Params) {
     // session; a session failure therefore degrades to the original behaviour.
     let sessionId: string | null = null;
     try {
-      const created = await createQuizSession(db, {
+      const created = await createQuizSession(db as unknown as import("@/lib/adaptive/quiz-session").SessionDb, {
         userId: session.userId,
         grade,
         quizId,

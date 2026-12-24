@@ -13,6 +13,7 @@
 import { NextResponse } from "next/server";
 import { requireStudentSession } from "@/lib/student/require-student-session";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { studentAssignmentStatus, type StudentAssignmentStatus } from "@/lib/assignments";
 
 export interface StudentAssignmentRow {

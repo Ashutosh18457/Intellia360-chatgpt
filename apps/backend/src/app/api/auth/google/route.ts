@@ -21,6 +21,7 @@ import { signToken } from "@/lib/auth/jwt";
 import { setSessionCookie } from "@/lib/auth/session";
 import { checkRateLimit, getClientIp, rateLimitHeaders } from "@/lib/auth/rate-limit";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import type { AuthResponse, AuthUser } from "@intellia360/shared/types/auth";
 
 // Google's public key endpoint — cached by `jose` automatically

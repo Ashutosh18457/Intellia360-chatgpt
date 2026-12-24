@@ -4,7 +4,7 @@
     "title": "Counting numbers up to 100",
     "status": "completed",
     "icon": "star",
-    "vercelLink": "https://number-counting-gamma.vercel.app/",
+    "vercelLink": "https://d423jcr86hgq5.cloudfront.net/G1-counting-number-up-to-100/",
     "estimatedTime": "13 mins",
     "difficulty": "Beginner",
     "xpReward": 56,
@@ -15,14 +15,14 @@
       "title": "Counting numbers up to 100",
       "subtitle": "Learn all about Counting numbers up to 100 in this exciting lesson!",
       "ctaText": "Start Learning →",
-      "ctaUrl": "https://number-counting-gamma.vercel.app/",
+      "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/G1-counting-number-up-to-100/",
       "visualizerKey": "place-value",
       "visualizerData": {
         "number": 123
       }
     },
     "actionCards": {
-      "architecture": "https://number-counting-gamma.vercel.app/",
+      "architecture": "https://d423jcr86hgq5.cloudfront.net/G1-counting-number-up-to-100/",
       "video": "",
       "edunotes": "/student/lesson/edunotes",
       "practice": "https://intellia360.com/courses/grade-1-math/quizzes/numbers-and-counting-test-series/"
@@ -42,7 +42,7 @@
           "title": "Counting numbers up to 100",
           "status": "completed",
           "icon": "star",
-          "vercelLink": "https://number-counting-gamma.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/G1-counting-number-up-to-100/",
           "estimatedTime": "13 mins",
           "difficulty": "Beginner",
           "xpReward": 56,
@@ -53,14 +53,14 @@
             "title": "Counting numbers up to 100",
             "subtitle": "Learn all about Counting numbers up to 100 in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://number-counting-gamma.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/G1-counting-number-up-to-100/",
             "visualizerKey": "",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://number-counting-gamma.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/G1-counting-number-up-to-100/",
             "video": "",
             "edunotes": "/student/lesson/edunotes",
             "practice": "https://intellia360.com/courses/grade-1-math/quizzes/numbers-and-counting-test-series/"
@@ -290,7 +290,7 @@
           "title": "Adding 1-digit and 2-digit numbers",
           "status": "completed",
           "icon": "star",
-          "vercelLink": "https://adding-1-and-2-digits.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/G4-Multiplication-multiplication-4-1-and-3-2-digits/",
           "estimatedTime": "18 mins",
           "difficulty": "Advanced",
           "xpReward": 98,
@@ -301,14 +301,14 @@
             "title": "Adding 1-digit and 2-digit numbers",
             "subtitle": "Learn all about Adding 1-digit and 2-digit numbers in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://adding-1-and-2-digits.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/G4-Multiplication-multiplication-4-1-and-3-2-digits/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://adding-1-and-2-digits.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/G4-Multiplication-multiplication-4-1-and-3-2-digits/",
             "video": "",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -380,7 +380,7 @@
           "title": "Word problems using addition",
           "status": "completed",
           "icon": "star",
-          "vercelLink": "https://wordproblem-five.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/wordproblem/",
           "estimatedTime": "12 mins",
           "difficulty": "Beginner",
           "xpReward": 53,
@@ -391,14 +391,14 @@
             "title": "Word problems using addition",
             "subtitle": "Learn all about Word problems using addition in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://wordproblem-five.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/wordproblem/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://wordproblem-five.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/wordproblem/",
             "video": "",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -448,7 +448,7 @@
           "title": "Number bonds for subtraction",
           "status": "completed",
           "icon": "star",
-          "vercelLink": "https://numberbound.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/numberbound/",
           "estimatedTime": "24 mins",
           "difficulty": "Intermediate",
           "xpReward": 59,
@@ -459,14 +459,14 @@
             "title": "Number bonds for subtraction",
             "subtitle": "Learn all about Number bonds for subtraction in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://numberbound.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/numberbound/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://numberbound.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/numberbound/",
             "video": "",
             "edunotes": "/student/lesson/edunotes",
             "practice": ""
@@ -538,7 +538,7 @@
           "title": "Simple word problems",
           "status": "completed",
           "icon": "star",
-          "vercelLink": "https://wordproblem-sub.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/wordproblem/",
           "estimatedTime": "24 mins",
           "difficulty": "Intermediate",
           "xpReward": 58,
@@ -549,14 +549,14 @@
             "title": "Simple word problems",
             "subtitle": "Learn all about Simple word problems in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://wordproblem-sub.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/wordproblem/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://wordproblem-sub.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/wordproblem/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -892,7 +892,7 @@
           "title": "Square",
           "status": "completed",
           "icon": "star",
-          "vercelLink": "https://square-jade.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/SQUARE/",
           "estimatedTime": "18 mins",
           "difficulty": "Advanced",
           "xpReward": 64,
@@ -903,14 +903,14 @@
             "title": "Square",
             "subtitle": "Learn all about Square in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://square-jade.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/SQUARE/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://square-jade.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/SQUARE/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"

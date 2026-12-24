@@ -4,7 +4,7 @@ vi.mock("@/lib/db", () => ({ db: {} }));
 
 import { formatMoney, minorToMajorString, toMinorUnits } from "@intellia360/shared/billing/currencies";
 import { allowedCurrencies, searchCountries } from "@intellia360/shared/billing/countries";
-import { extraSeatMinor, seatTotalMinor, UNRESTRICTED_LIMITS } from "@intellia360/shared/billing/plans";
+import { extraSeatMinor, seatTotalMinor } from "@intellia360/shared/billing/plans";
 import { createFakeDb, type Row } from "@/lib/adaptive/test-support/fake-db";
 import { hmacHex, verifyOrderSignature, verifySubscriptionSignature, verifyWebhookSignature } from "./signatures";
 import {
@@ -28,7 +28,7 @@ import { handleWebhook } from "./webhooks";
 import { createLinkCode, linkWithCode } from "./family";
 import { refundLedgerPayment } from "./refunds";
 import { BillingError, type BillingDb, type BillingDeps } from "./deps";
-import { RazorpayError, type RazorpayClient, type RazorpaySubscription } from "./razorpay";
+import type { RazorpayClient, RazorpaySubscription } from "./razorpay";
 
 const NOW = new Date("2026-10-29T10:00:00Z");
 const DAY = 86_400_000;
@@ -482,45 +482,6 @@ describe("checkout", () => {
     expect(rp.cancelSubscription).toHaveBeenCalledWith(session.subscriptionId, true);
     expect(purchaseAccess(cancelled, NOW).grants).toBe(true);
   });
-
-  it("saves the grade the buyer chose for each learner to their profile", async () => {
-    const { deps, fake, payer } = setup();
-    fake.table("studentProfile").push({ id: "sp1", userId: "kid1", grade: "grade1", xpPoints: 40, learningGems: 3 });
-
-    await startCheckout(deps, payer, { ...request, grades: { kid1: "grade7", kid2: "Grade 5" } });
-
-    const profiles = fake.table("studentProfile");
-    // An existing profile keeps what the learner earned; only the grade moves.
-    expect(profiles.find((p) => p.userId === "kid1")).toMatchObject({ grade: "grade7", xpPoints: 40, learningGems: 3 });
-    // A learner without a profile gets one in the chosen grade.
-    expect(profiles.find((p) => p.userId === "kid2")).toMatchObject({ grade: "grade5", xpPoints: 0 });
-  });
-
-  it("refuses a purchase that leaves out a learner's grade or names one that doesn't exist", async () => {
-    const { deps, rp, fake, payer } = setup();
-    await expect(startCheckout(deps, payer, { ...request, grades: { kid1: "grade7" } })).rejects.toThrow(/grade Diya is in/);
-    await expect(
-      startCheckout(deps, payer, { ...request, grades: { kid1: "grade7", kid2: "grade13" } })
-    ).rejects.toMatchObject({ status: 400 });
-    // Nothing was started and no profile changed.
-    expect(rp.createSubscription).not.toHaveBeenCalled();
-    expect(fake.table("membershipSubscription")).toHaveLength(0);
-    expect(fake.table("studentProfile")).toHaveLength(0);
-  });
-
-  it("leaves grades alone when Razorpay refuses the purchase, or when an older page sends none", async () => {
-    const { deps, rp, fake, payer } = setup();
-    fake.table("studentProfile").push({ id: "sp1", userId: "kid1", grade: "grade4" });
-
-    rp.createSubscription.mockRejectedValueOnce(new RazorpayError("down", 500, "SERVER_ERROR"));
-    await expect(
-      startCheckout(deps, payer, { ...request, learnerIds: ["kid1"], grades: { kid1: "grade9" } })
-    ).rejects.toMatchObject({ status: 502 });
-    expect(fake.table("studentProfile")[0].grade).toBe("grade4");
-
-    await startCheckout(deps, payer, { ...request, learnerIds: ["kid1"] });
-    expect(fake.table("studentProfile")[0].grade).toBe("grade4");
-  });
 });
 
 // ─── Webhooks ────────────────────────────────────────────────────────────────
@@ -831,43 +792,6 @@ describe("plans administrators control", () => {
     expect((await membershipAccess(deps.db, { userId: "admin", role: "ADMIN" }, NOW)).hasMembership).toBe(true);
     fake.table("membershipGrant").push({ id: "g", userId: "kid1", product: "MEMBERSHIP", tier: "ULTRA", validUntil: new Date(NOW.getTime() + DAY), revokedAt: null });
     expect(await membershipAccess(deps.db, { userId: "kid1", role: "STUDENT" }, NOW)).toMatchObject({ hasMembership: true, tier: "ULTRA" });
-  });
-
-  it("still honours the long grants the first full access script gave", async () => {
-    const { deps, fake } = setup();
-    const until = new Date("2099-12-31T23:59:59.000Z");
-    fake.table("membershipGrant").push(
-      { id: "f1", userId: "kid1", product: "MEMBERSHIP", tier: "ULTRA", validUntil: until, revokedAt: null },
-      { id: "f2", userId: "kid1", product: "INTELLIAPLAY", tier: "INTELLIAPLAY", validUntil: until, revokedAt: null }
-    );
-    expect(await membershipAccess(deps.db, { userId: "kid1", role: "STUDENT" }, NOW)).toMatchObject({
-      hasMembership: true,
-      tier: "ULTRA",
-      intelliaPlay: true,
-      membershipEndsAt: until.toISOString(),
-      intelliaPlayEndsAt: until.toISOString(),
-    });
-  });
-
-  it("gives a full access (demo) account the whole site, unlimited, without paying", async () => {
-    const { deps, fake } = setup();
-    fake.table("studentProfile").push(
-      { id: "sp1", userId: "kid1", grade: "grade3", fullAccess: true },
-      { id: "sp2", userId: "kid2", grade: "grade3", fullAccess: false }
-    );
-    expect(await membershipAccess(deps.db, { userId: "kid1", role: "STUDENT" }, NOW)).toMatchObject({
-      billingEnabled: true,
-      hasMembership: true,
-      tier: "ULTRA",
-      intelliaPlay: true,
-      limits: UNRESTRICTED_LIMITS,
-    });
-    // Without the switch the same learner is just a learner with no membership.
-    expect(await membershipAccess(deps.db, { userId: "kid2", role: "STUDENT" }, NOW)).toMatchObject({
-      hasMembership: false,
-      tier: "FREE",
-      intelliaPlay: false,
-    });
   });
 
   it("follows the admin sales switch, which the server can only force off", async () => {

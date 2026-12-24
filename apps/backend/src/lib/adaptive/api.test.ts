@@ -11,10 +11,13 @@ import { correctOptionId, getQuestion } from "@/lib/adaptive/question-bank";
 const h = vi.hoisted(() => {
   const state: { current: { db: Record<string, unknown> } | null } = { current: null };
   const db = new Proxy({}, { get: (_t, prop) => (state.current!.db as Record<string | symbol, unknown>)[prop] });
-  return { state, db, getSession: vi.fn(), askPythonTutor: vi.fn() };
+  return { state, db, getSession: vi.fn(), clearSessionCookie: vi.fn(), askPythonTutor: vi.fn() };
 });
 
-vi.mock("@/lib/auth/session", () => ({ getSession: h.getSession }));
+vi.mock("@/lib/auth/session", () => ({
+  getSession: h.getSession,
+  clearSessionCookie: h.clearSessionCookie,
+}));
 vi.mock("@/lib/db", () => ({ db: h.db }));
 vi.mock("@/lib/ai/pythonTutorClient", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/ai/pythonTutorClient")>()),
@@ -29,6 +32,7 @@ import { GET as quizGET } from "@/app/api/student/quiz/[quizId]/route";
 import { POST as submitPOST } from "@/app/api/student/quiz/submit/route";
 import { POST as tutorPOST } from "@/app/api/student/ai-tutor/route";
 import { POST as tutorResetPOST } from "@/app/api/student/ai-tutor/reset/route";
+import { POST as logoutPOST } from "@/app/api/auth/logout/route";
 import { PATCH as studentGradePATCH } from "@/app/api/student/grade/route";
 import { GET as classMasteryGET } from "@/app/api/teacher/classes/[classId]/mastery/route";
 import { POST as dailyPOST } from "@/app/api/student/daily-quiz/submit/route";
@@ -1061,5 +1065,256 @@ describe("AI tutor", () => {
       })
     );
     expect(h.askPythonTutor.mock.calls[6][0].conversationHistory).toBeUndefined();
+
+    // Logout clears student memory automatically across conversations
+    const logoutRes = await logoutPOST();
+    expect(logoutRes.status).toBe(200);
+    h.askPythonTutor.mockResolvedValueOnce({
+      requestId: "99999999-9999-4999-8999-999999999913",
+      status: "success",
+      verifiedSelectedGrade: 2,
+      answer: "Fresh post-login answer",
+      citations: [],
+      httpStatus: 200,
+      latencyMs: 3,
+    });
+    await tutorPOST(
+      req("/api/student/ai-tutor", {
+        message: "After signing back in",
+        conversationId: "conv_grade1_flow",
+      })
+    );
+    expect(h.askPythonTutor.mock.calls[7][0].conversationHistory).toBeUndefined();
+  });
+
+  it("retains only latest 3 of 5 questions across close/reopen, keeps New Chat independent, and blocks stale in-flight writes across reset, grade switch, and logout/re-login", async () => {
+    signIn(STUDENT);
+
+    // 1. Ask five completed questions on the same conversationId
+    for (let i = 1; i <= 5; i++) {
+      h.askPythonTutor.mockResolvedValueOnce({
+        requestId: `99999999-9999-4999-8999-99999999980${i}`,
+        status: "success",
+        verifiedSelectedGrade: 1,
+        answer: `Answer ${i} [S1]`,
+        citations: [],
+        httpStatus: 200,
+        latencyMs: 4,
+      });
+      const res = await tutorPOST(
+        req("/api/student/ai-tutor", {
+          message: `Question ${i}`,
+          conversationId: "conv_five_steps",
+        })
+      );
+      expect(res.status).toBe(200);
+    }
+
+    // 2. Simulating X close (no reset) + reopen + Question 6: Python receives ONLY Questions 3, 4, 5
+    h.askPythonTutor.mockResolvedValueOnce({
+      requestId: "99999999-9999-4999-8999-999999999806",
+      status: "success",
+      verifiedSelectedGrade: 1,
+      answer: "Answer 6",
+      citations: [],
+      httpStatus: 200,
+      latencyMs: 4,
+    });
+    await tutorPOST(
+      req("/api/student/ai-tutor", {
+        message: "Question 6 after reopen",
+        conversationId: "conv_five_steps",
+      })
+    );
+    const turn6Call = h.askPythonTutor.mock.calls[5][0];
+    expect(turn6Call.conversationHistory).toEqual([
+      { role: "user", content: "Question 3" },
+      { role: "assistant", content: "Answer 3" },
+      { role: "user", content: "Question 4" },
+      { role: "assistant", content: "Answer 4" },
+      { role: "user", content: "Question 5" },
+      { role: "assistant", content: "Answer 5" },
+    ]);
+
+    // 3. Stale in-flight request across New Chat reset cannot repopulate memory
+    let resolveBeforeReset!: (v: unknown) => void;
+    h.askPythonTutor.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveBeforeReset = resolve;
+        })
+    );
+    const inFlightBeforeReset = tutorPOST(
+      req("/api/student/ai-tutor", {
+        message: "Slow pre-reset question",
+        conversationId: "conv_five_steps",
+      })
+    );
+    await vi.waitFor(() => expect(resolveBeforeReset).toBeTypeOf("function"));
+
+    const resetRes = await tutorResetPOST(req("/api/student/ai-tutor/reset", {}));
+    expect(resetRes.status).toBe(200);
+
+    resolveBeforeReset({
+      requestId: "99999999-9999-4999-8999-999999999807",
+      status: "success",
+      verifiedSelectedGrade: 1,
+      answer: "Late pre-reset answer",
+      citations: [],
+      httpStatus: 200,
+      latencyMs: 5,
+    });
+    await inFlightBeforeReset;
+
+    h.askPythonTutor.mockResolvedValueOnce({
+      requestId: "99999999-9999-4999-8999-999999999808",
+      status: "success",
+      verifiedSelectedGrade: 1,
+      answer: "Independent new chat answer",
+      citations: [],
+      httpStatus: 200,
+      latencyMs: 4,
+    });
+    await tutorPOST(
+      req("/api/student/ai-tutor", {
+        message: "First question in new chat",
+        conversationId: "conv_new_chat_2",
+      })
+    );
+    expect(h.askPythonTutor.mock.calls[7][0].conversationHistory).toBeUndefined();
+
+    // Replaying old conv_five_steps after reset also has zero memory
+    h.askPythonTutor.mockResolvedValueOnce({
+      requestId: "99999999-9999-4999-8999-999999999809",
+      status: "success",
+      verifiedSelectedGrade: 1,
+      answer: "Clean old id answer",
+      citations: [],
+      httpStatus: 200,
+      latencyMs: 4,
+    });
+    await tutorPOST(
+      req("/api/student/ai-tutor", {
+        message: "Check old id cleared",
+        conversationId: "conv_five_steps",
+      })
+    );
+    expect(h.askPythonTutor.mock.calls[8][0].conversationHistory).toBeUndefined();
+
+    // 4. Stale in-flight request across grade switch cannot repopulate memory
+    let resolveBeforeGrade!: (v: unknown) => void;
+    h.askPythonTutor.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveBeforeGrade = resolve;
+        })
+    );
+    const inFlightBeforeGrade = tutorPOST(
+      req("/api/student/ai-tutor", {
+        message: "Slow grade 1 question",
+        conversationId: "conv_grade_race",
+      })
+    );
+    await vi.waitFor(() => expect(resolveBeforeGrade).toBeTypeOf("function"));
+
+    const gRes = await studentGradePATCH(req("/api/student/grade", { grade: "grade2" }));
+    expect(gRes.status).toBe(200);
+
+    resolveBeforeGrade({
+      requestId: "99999999-9999-4999-8999-999999999810",
+      status: "success",
+      verifiedSelectedGrade: 1,
+      answer: "Late grade 1 answer",
+      citations: [],
+      httpStatus: 200,
+      latencyMs: 5,
+    });
+    await inFlightBeforeGrade;
+
+    h.askPythonTutor.mockResolvedValueOnce({
+      requestId: "99999999-9999-4999-8999-999999999811",
+      status: "success",
+      verifiedSelectedGrade: 2,
+      answer: "Grade 2 clean answer",
+      citations: [],
+      httpStatus: 200,
+      latencyMs: 4,
+    });
+    await tutorPOST(
+      req("/api/student/ai-tutor", {
+        message: "Grade 2 fresh question",
+        conversationId: "conv_grade_race",
+      })
+    );
+    expect(h.askPythonTutor.mock.calls[10][0].conversationHistory).toBeUndefined();
+
+    // 5. Stale in-flight request across logout + immediate re-login on same conversationId cannot repopulate memory
+    let resolveBeforeLogout!: (v: unknown) => void;
+    h.askPythonTutor.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveBeforeLogout = resolve;
+        })
+    );
+    const inFlightBeforeLogout = tutorPOST(
+      req("/api/student/ai-tutor", {
+        message: "Slow pre-logout question",
+        conversationId: "conv_logout_race",
+      })
+    );
+    await vi.waitFor(() => expect(resolveBeforeLogout).toBeTypeOf("function"));
+
+    const outRes = await logoutPOST();
+    expect(outRes.status).toBe(200);
+
+    // Immediate re-login + turn before slow pre-logout response settles
+    signIn(STUDENT);
+    h.askPythonTutor.mockResolvedValueOnce({
+      requestId: "99999999-9999-4999-8999-999999999812",
+      status: "success",
+      verifiedSelectedGrade: 2,
+      answer: "Fresh post-relogin answer",
+      citations: [],
+      httpStatus: 200,
+      latencyMs: 4,
+    });
+    await tutorPOST(
+      req("/api/student/ai-tutor", {
+        message: "Post-login turn 1",
+        conversationId: "conv_logout_race",
+      })
+    );
+    expect(h.askPythonTutor.mock.calls[12][0].conversationHistory).toBeUndefined();
+
+    resolveBeforeLogout({
+      requestId: "99999999-9999-4999-8999-999999999813",
+      status: "success",
+      verifiedSelectedGrade: 2,
+      answer: "Stale pre-logout answer",
+      citations: [],
+      httpStatus: 200,
+      latencyMs: 5,
+    });
+    await inFlightBeforeLogout;
+
+    h.askPythonTutor.mockResolvedValueOnce({
+      requestId: "99999999-9999-4999-8999-999999999814",
+      status: "success",
+      verifiedSelectedGrade: 2,
+      answer: "Post-login turn 2",
+      citations: [],
+      httpStatus: 200,
+      latencyMs: 4,
+    });
+    await tutorPOST(
+      req("/api/student/ai-tutor", {
+        message: "Post-login turn 2",
+        conversationId: "conv_logout_race",
+      })
+    );
+    expect(h.askPythonTutor.mock.calls[13][0].conversationHistory).toEqual([
+      { role: "user", content: "Post-login turn 1" },
+      { role: "assistant", content: "Fresh post-relogin answer" },
+    ]);
   });
 });

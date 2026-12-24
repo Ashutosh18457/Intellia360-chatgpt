@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- legacy Node script intentionally uses CommonJS. */
 const fs = require('fs');
 const path = require('path');
 

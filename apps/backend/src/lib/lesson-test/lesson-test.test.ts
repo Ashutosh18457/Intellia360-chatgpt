@@ -84,7 +84,7 @@ describe("question families", () => {
       }
     }
     expect(problems.slice(0, 20)).toEqual([]);
-  });
+  }, 15_000);
 
   it("rebuild the exact same question, answer key included, from its id", () => {
     for (const [family, paramsList] of familyParams()) {

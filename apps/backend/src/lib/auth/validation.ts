@@ -50,9 +50,8 @@ export const RegisterSchema = z
       .enum(REGISTRABLE_ROLES)
       .optional()
       .default(DEFAULT_ROLE),
-    // The grade a student signs up in becomes their profile grade. Optional,
-    // so an older sign-up page without the field still works (grade1).
-    grade: z.preprocess((value) => (value === "" || value === null ? undefined : value), StudentGradeSchema.optional()),
+    // Optional grade hint — used to pre-set the student profile grade
+    grade: z.preprocess((value) => (value === "" ? undefined : value), StudentGradeSchema.optional()),
     // Optional profile hints — used to pre-set student/teacher profile fields
     school: z.string().optional(),
     subject: z.string().optional(),

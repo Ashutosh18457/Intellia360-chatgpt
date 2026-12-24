@@ -7,15 +7,6 @@ import type { AuthResponse } from "@intellia360/shared/types/auth";
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
 
-/**
- * Seconds a browser may reuse a leaderboard response. Not a CDN: CloudFront
- * ignores ?grade=, so it served one grade's leaderboard to every grade.
- */
-const CACHE_SECONDS = 60;
-
-/** Seconds a stale response may still be served while it revalidates. */
-const STALE_SECONDS = 300;
-
 import type { LeaderboardEntry, CurrentUserStats, LeaderboardResponse } from "@intellia360/shared/types/api/leaderboard";
 
 export type { LeaderboardEntry, CurrentUserStats, LeaderboardResponse };
@@ -94,7 +85,7 @@ export async function GET(request: NextRequest) {
       {
         status: 200,
         headers: {
-          "Cache-Control": browserCache(CACHE_SECONDS, STALE_SECONDS),
+          "Cache-Control": browserCache(60, 300),
         },
       }
     );

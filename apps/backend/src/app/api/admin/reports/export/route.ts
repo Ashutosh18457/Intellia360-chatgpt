@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { computeSchoolCounts, normSchoolKey } from "@/lib/admin/school-stats";
 
 function toCsv(rows: Record<string, unknown>[]): string {

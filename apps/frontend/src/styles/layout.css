@@ -16292,8 +16292,3 @@ body {
     transition: none !important;
   }
 }
-
-/* The header grade is a label now, not a dropdown (components/common/GradeDisplay.tsx). */
-.grade-selector.grade-display {
-  cursor: default;
-}

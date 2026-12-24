@@ -182,9 +182,8 @@ export async function learnerAccessMany(db: BillingDb, userIds: string[], now: D
 
 /**
  * The access summary the API enforces and the portal shows. Administrators,
- * full-access (demo) accounts, and everyone while sales are closed, get
- * everything, unlimited. Once sales are open, a learner without a membership
- * gets nothing (hasMembership false).
+ * and everyone while sales are closed, get everything, unlimited. Once sales
+ * are open, a learner without a membership gets nothing (hasMembership false).
  */
 export async function membershipAccess(
   db: BillingDb,
@@ -198,13 +197,13 @@ export async function membershipAccess(
     readAllowance(db, user.userId, AI_TUTOR_FEATURE, dayKey(now)),
     db.studentProfile.findUnique({ where: { userId: user.userId }, select: { fullAccess: true } }),
   ]);
-  const fullAccess = profile?.fullAccess === true;
-  const open = !enabled || user.role === "ADMIN" || fullAccess;
+  // fullAccess:true on a learner profile gives the same unrestricted access as ADMIN.
+  const open = !enabled || user.role === "ADMIN" || profile?.fullAccess === true;
 
   return {
     billingEnabled: enabled,
     hasMembership: open || access.tier !== "FREE",
-    tier: user.role === "ADMIN" || fullAccess ? "ULTRA" : access.tier,
+    tier: user.role === "ADMIN" ? "ULTRA" : access.tier,
     intelliaPlay: open || access.intelliaPlay,
     limits: open ? UNRESTRICTED_LIMITS : limitsFor(plans, access.tier),
     membershipEndsAt: access.membershipEndsAt?.toISOString() ?? null,

@@ -9,6 +9,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { literalSearch, notArchived } from "@/lib/db-filters";
 import { recordAudit } from "@/lib/audit";
 import type { Prisma } from "@prisma/client";

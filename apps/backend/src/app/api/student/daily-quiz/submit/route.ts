@@ -21,6 +21,7 @@ import { requireMembership } from "@/lib/billing/guards";
 import { getDailyQuestions, todayKey } from "@/lib/streak/questions";
 import { getNewStreakBadges, PERFECT_SCORE_BADGE } from "@intellia360/shared/streak/badges";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { getQuestion } from "@/lib/adaptive/question-bank";
 import { recordEvidenceSafely } from "@/lib/adaptive/store";
 import { gemMultiplier } from "@/lib/billing/rewards";
@@ -196,7 +197,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Membership boosts gems only; XP (which ranks the leaderboard) never changes.
-    gemBase *= await gemMultiplier(db, session, new Date());
+    gemBase *= await gemMultiplier(billingDb, session, new Date());
 
     // ── 7. Persist everything in one transaction ───────────────────────────
     const updated = await db.$transaction(async (tx) => {
@@ -242,7 +243,7 @@ export async function POST(request: NextRequest) {
     // Only the request that created today's attempt reaches this line — a
     // duplicate fails on the unique (userId, dateKey) above — so each day's
     // answers are counted at most once.
-    await recordEvidenceSafely(db, {
+    await recordEvidenceSafely(db as unknown as import("@/lib/adaptive/store").MasteryDb, {
       userId: session.userId,
       grade,
       responses: questions.map((q, i) => {

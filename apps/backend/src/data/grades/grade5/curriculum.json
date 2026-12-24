@@ -102,7 +102,7 @@
           "title": "Reading and writing large numbers",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://reading-writing-large-numbers-g5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/G1-reading-and-writing-numbers/",
           "estimatedTime": "25 mins",
           "difficulty": "Intermediate",
           "xpReward": 85,
@@ -113,14 +113,14 @@
             "title": "Reading and writing large numbers",
             "subtitle": "Learn all about Reading and writing large numbers in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://reading-writing-large-numbers-g5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/G1-reading-and-writing-numbers/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://reading-writing-large-numbers-g5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/G1-reading-and-writing-numbers/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -162,7 +162,7 @@
           "title": "Rounding numbers",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://rounding-numbers-for-grade-5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/Grade-7-Rounding-Estimation/",
           "estimatedTime": "20 mins",
           "difficulty": "Intermediate",
           "xpReward": 83,
@@ -173,14 +173,14 @@
             "title": "Rounding numbers",
             "subtitle": "Learn all about Rounding numbers in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://rounding-numbers-for-grade-5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/Grade-7-Rounding-Estimation/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://rounding-numbers-for-grade-5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/Grade-7-Rounding-Estimation/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -192,7 +192,7 @@
           "title": "Number patterns",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://number-patterns-for-grade-5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/G7-Number-Patterns/",
           "estimatedTime": "18 mins",
           "difficulty": "Advanced",
           "xpReward": 78,
@@ -203,14 +203,14 @@
             "title": "Number patterns",
             "subtitle": "Learn all about Number patterns in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://number-patterns-for-grade-5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/G7-Number-Patterns/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://number-patterns-for-grade-5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/G7-Number-Patterns/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -290,7 +290,7 @@
           "title": "Equivalent fractions",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://equivalent-fractions-grade-5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/equivalent-fractions-grade3/",
           "estimatedTime": "18 mins",
           "difficulty": "Beginner",
           "xpReward": 65,
@@ -301,14 +301,14 @@
             "title": "Equivalent fractions",
             "subtitle": "Learn all about Equivalent fractions in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://equivalent-fractions-grade-5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/equivalent-fractions-grade3/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://equivalent-fractions-grade-5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/equivalent-fractions-grade3/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -320,7 +320,7 @@
           "title": "Improper fractions",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://improper-fractions-grade-5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/Grade-6-Relationship-Between-Fractions-and-Ratios/",
           "estimatedTime": "20 mins",
           "difficulty": "Intermediate",
           "xpReward": 70,
@@ -331,14 +331,14 @@
             "title": "Improper fractions",
             "subtitle": "Learn all about Improper fractions in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://improper-fractions-grade-5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/Grade-6-Relationship-Between-Fractions-and-Ratios/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://improper-fractions-grade-5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/Grade-6-Relationship-Between-Fractions-and-Ratios/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -350,7 +350,7 @@
           "title": "Mixed numbers",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://mixed-numbers-grade-5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/improper-frac-to-mixed-numbers/",
           "estimatedTime": "22 mins",
           "difficulty": "Advanced",
           "xpReward": 75,
@@ -361,14 +361,14 @@
             "title": "Mixed numbers",
             "subtitle": "Learn all about Mixed numbers in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://mixed-numbers-grade-5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/improper-frac-to-mixed-numbers/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://mixed-numbers-grade-5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/improper-frac-to-mixed-numbers/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -418,7 +418,7 @@
           "title": "Comparing decimals",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://comparing-decimals-grade-5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/comparing-and-ordring-no-1st-grade/",
           "estimatedTime": "18 mins",
           "difficulty": "Beginner",
           "xpReward": 65,
@@ -429,14 +429,14 @@
             "title": "Comparing decimals",
             "subtitle": "Learn all about Comparing decimals in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://comparing-decimals-grade-5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/comparing-and-ordring-no-1st-grade/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://comparing-decimals-grade-5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/comparing-and-ordring-no-1st-grade/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -448,7 +448,7 @@
           "title": "Ordering decimals",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://ordering-decimals-grade-5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/grade-7-fraction-and-decimals/",
           "estimatedTime": "20 mins",
           "difficulty": "Intermediate",
           "xpReward": 70,
@@ -459,14 +459,14 @@
             "title": "Ordering decimals",
             "subtitle": "Learn all about Ordering decimals in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://ordering-decimals-grade-5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/grade-7-fraction-and-decimals/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://ordering-decimals-grade-5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/grade-7-fraction-and-decimals/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -704,7 +704,7 @@
           "title": "Simplifying ratios",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://simplyfying-ratios.vercel.app",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/G5-simplyfying-ratios/",
           "estimatedTime": "24 mins",
           "difficulty": "Intermediate",
           "xpReward": 60,
@@ -715,14 +715,14 @@
             "title": "Simplifying ratios",
             "subtitle": "Learn all about Simplifying ratios in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://simplyfying-ratios.vercel.app",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/G5-simplyfying-ratios/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://simplyfying-ratios.vercel.app",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/G5-simplyfying-ratios/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -734,7 +734,7 @@
           "title": "Equivalent ratios",
           "status": "completed",
           "icon": "star",
-          "vercelLink": "https://equivalent-ratios.vercel.app",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/equivalent-ratios-g6/",
           "estimatedTime": "16 mins",
           "difficulty": "Advanced",
           "xpReward": 61,
@@ -745,14 +745,14 @@
             "title": "Equivalent ratios",
             "subtitle": "Learn all about Equivalent ratios in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://equivalent-ratios.vercel.app",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/equivalent-ratios-g6/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://equivalent-ratios.vercel.app",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/equivalent-ratios-g6/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -772,7 +772,7 @@
           "title": "Length metric conversions",
           "status": "completed",
           "icon": "star",
-          "vercelLink": "https://metric-length-conversions.vercel.app",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/G5-metric-length-conversions/",
           "estimatedTime": "18 mins",
           "difficulty": "Advanced",
           "xpReward": 82,
@@ -783,14 +783,14 @@
             "title": "Length metric conversions",
             "subtitle": "Learn all about Length metric conversions in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://metric-length-conversions.vercel.app",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/G5-metric-length-conversions/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://metric-length-conversions.vercel.app",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/G5-metric-length-conversions/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -802,7 +802,7 @@
           "title": "Mass metric conversions",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://metric-mass-conversion.vercel.app",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/G5-metric-mass-conversion/",
           "estimatedTime": "23 mins",
           "difficulty": "Advanced",
           "xpReward": 82,
@@ -813,14 +813,14 @@
             "title": "Mass metric conversions",
             "subtitle": "Learn all about Mass metric conversions in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://metric-mass-conversion.vercel.app",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/G5-metric-mass-conversion/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://metric-mass-conversion.vercel.app",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/G5-metric-mass-conversion/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -840,7 +840,7 @@
           "title": "Cubic units",
           "status": "completed",
           "icon": "star",
-          "vercelLink": "https://grade5-cube-unit.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/Grade5-cube-unit/",
           "estimatedTime": "15 mins",
           "difficulty": "Intermediate",
           "xpReward": 67,
@@ -851,14 +851,14 @@
             "title": "Cubic units",
             "subtitle": "Learn all about Cubic units in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://grade5-cube-unit.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/Grade5-cube-unit/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://grade5-cube-unit.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/Grade5-cube-unit/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -870,7 +870,7 @@
           "title": "Cubes",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://grade5-cubes.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/cubes/",
           "estimatedTime": "19 mins",
           "difficulty": "Beginner",
           "xpReward": 77,
@@ -881,14 +881,14 @@
             "title": "Cubes",
             "subtitle": "Learn all about Cubes in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://grade5-cubes.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/cubes/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://grade5-cubes.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/cubes/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -900,7 +900,7 @@
           "title": "Cuboids",
           "status": "completed",
           "icon": "star",
-          "vercelLink": "https://grade5-cuboids.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/Grade5-Cuboids/",
           "estimatedTime": "15 mins",
           "difficulty": "Advanced",
           "xpReward": 86,
@@ -911,14 +911,14 @@
             "title": "Cuboids",
             "subtitle": "Learn all about Cuboids in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://grade5-cuboids.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/Grade5-Cuboids/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://grade5-cuboids.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/Grade5-Cuboids/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -930,7 +930,7 @@
           "title": "Volume formula",
           "status": "completed",
           "icon": "star",
-          "vercelLink": "https://grade-5-volume-formula.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/Grade-5-Volume-formula/",
           "estimatedTime": "18 mins",
           "difficulty": "Intermediate",
           "xpReward": 79,
@@ -941,14 +941,14 @@
             "title": "Volume formula",
             "subtitle": "Learn all about Volume formula in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://grade-5-volume-formula.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/Grade-5-Volume-formula/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://grade-5-volume-formula.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/Grade-5-Volume-formula/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -960,7 +960,7 @@
           "title": "Word problems",
           "status": "completed",
           "icon": "star",
-          "vercelLink": "https://grade-5-volume-word-problem.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/Grade-5-Volume-formula/",
           "estimatedTime": "15 mins",
           "difficulty": "Beginner",
           "xpReward": 97,
@@ -971,14 +971,14 @@
             "title": "Word problems",
             "subtitle": "Learn all about Word problems in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://grade-5-volume-word-problem.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/Grade-5-Volume-formula/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://grade-5-volume-word-problem.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/Grade-5-Volume-formula/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -998,7 +998,7 @@
           "title": "Time intervals",
           "status": "completed",
           "icon": "star",
-          "vercelLink": "https://grade5-time-intervals.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/Grade5-Time-Intervals/",
           "estimatedTime": "17 mins",
           "difficulty": "Advanced",
           "xpReward": 59,
@@ -1009,14 +1009,14 @@
             "title": "Time intervals",
             "subtitle": "Learn all about Time intervals in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://grade5-time-intervals.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/Grade5-Time-Intervals/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://grade5-time-intervals.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/Grade5-Time-Intervals/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -1028,7 +1028,7 @@
           "title": "Timetables",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://timetables-grade-5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/Timetables/",
           "estimatedTime": "20 mins",
           "difficulty": "Intermediate",
           "xpReward": 70,
@@ -1039,14 +1039,14 @@
             "title": "Timetables",
             "subtitle": "Learn all about Timetables in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://timetables-grade-5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/Timetables/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://timetables-grade-5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/Timetables/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -1058,7 +1058,7 @@
           "title": "Elapsed time",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://elapsed-time-grade-5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/time-grade-1/",
           "estimatedTime": "22 mins",
           "difficulty": "Advanced",
           "xpReward": 75,
@@ -1069,14 +1069,14 @@
             "title": "Elapsed time",
             "subtitle": "Learn all about Elapsed time in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://elapsed-time-grade-5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/time-grade-1/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://elapsed-time-grade-5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/time-grade-1/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -1096,7 +1096,7 @@
           "title": "Simple rate problems",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://simple-rate-problems.vercel.app",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/G5-simple-rate-problems/",
           "estimatedTime": "24 mins",
           "difficulty": "Intermediate",
           "xpReward": 59,
@@ -1107,14 +1107,14 @@
             "title": "Simple rate problems",
             "subtitle": "Learn all about Simple rate problems in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://simple-rate-problems.vercel.app",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/G5-simple-rate-problems/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://simple-rate-problems.vercel.app",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/G5-simple-rate-problems/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -1134,7 +1134,7 @@
           "title": "Area of rectangles",
           "status": "completed",
           "icon": "star",
-          "vercelLink": "https://area-of-rectangles-g5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/area-of-rectanglesG5/",
           "estimatedTime": "21 mins",
           "difficulty": "Beginner",
           "xpReward": 58,
@@ -1145,14 +1145,14 @@
             "title": "Area of rectangles",
             "subtitle": "Learn all about Area of rectangles in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://area-of-rectangles-g5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/area-of-rectanglesG5/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://area-of-rectangles-g5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/area-of-rectanglesG5/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -1164,7 +1164,7 @@
           "title": "Area of squares",
           "status": "completed",
           "icon": "star",
-          "vercelLink": "https://area-of-squares-g5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/area-of-squaresG5/",
           "estimatedTime": "10 mins",
           "difficulty": "Advanced",
           "xpReward": 55,
@@ -1175,14 +1175,14 @@
             "title": "Area of squares",
             "subtitle": "Learn all about Area of squares in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://area-of-squares-g5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/area-of-squaresG5/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://area-of-squares-g5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/area-of-squaresG5/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -1194,7 +1194,7 @@
           "title": "Area of triangles",
           "status": "completed",
           "icon": "star",
-          "vercelLink": "https://area-of-triangles-g5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/area-of-trianglesG5/",
           "estimatedTime": "23 mins",
           "difficulty": "Intermediate",
           "xpReward": 96,
@@ -1205,14 +1205,14 @@
             "title": "Area of triangles",
             "subtitle": "Learn all about Area of triangles in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://area-of-triangles-g5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/area-of-trianglesG5/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://area-of-triangles-g5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/area-of-trianglesG5/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -1224,7 +1224,7 @@
           "title": "Composite figures",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://composite-figures.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/Grade-6-Composite-Figures/",
           "estimatedTime": "20 mins",
           "difficulty": "Beginner",
           "xpReward": 78,
@@ -1235,14 +1235,14 @@
             "title": "Composite figures",
             "subtitle": "Learn all about Composite figures in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://composite-figures.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/Grade-6-Composite-Figures/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://composite-figures.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/Grade-6-Composite-Figures/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -1262,7 +1262,7 @@
           "title": "Types of angles",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://types-of-angles-g5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/Types-of-Angles-for-Grade-5/",
           "estimatedTime": "15 mins",
           "difficulty": "Beginner",
           "xpReward": 60,
@@ -1273,14 +1273,14 @@
             "title": "Types of angles",
             "subtitle": "Learn all about Types of angles in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://types-of-angles-g5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/Types-of-Angles-for-Grade-5/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://types-of-angles-g5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/Types-of-Angles-for-Grade-5/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -1292,7 +1292,7 @@
           "title": "Angles on a straight line",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://angles-straight-line-g5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/Grade5-Angle-of-straight-line-/",
           "estimatedTime": "18 mins",
           "difficulty": "Intermediate",
           "xpReward": 70,
@@ -1303,14 +1303,14 @@
             "title": "Angles on a straight line",
             "subtitle": "Learn all about Angles on a straight line in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://angles-straight-line-g5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/Grade5-Angle-of-straight-line-/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://angles-straight-line-g5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/Grade5-Angle-of-straight-line-/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -1322,7 +1322,7 @@
           "title": "Angles around a point",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://angles-around-point-g5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/Grade5-Angles-around-a-point/",
           "estimatedTime": "18 mins",
           "difficulty": "Intermediate",
           "xpReward": 70,
@@ -1333,14 +1333,14 @@
             "title": "Angles around a point",
             "subtitle": "Learn all about Angles around a point in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://angles-around-point-g5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/Grade5-Angles-around-a-point/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://angles-around-point-g5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/Grade5-Angles-around-a-point/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -1442,7 +1442,7 @@
           "title": "Trapezium",
           "status": "completed",
           "icon": "star",
-          "vercelLink": "https://trapezium-grade5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/trapezium-grade5/",
           "estimatedTime": "14 mins",
           "difficulty": "Beginner",
           "xpReward": 95,
@@ -1453,14 +1453,14 @@
             "title": "Trapezium",
             "subtitle": "Learn all about Trapezium in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://trapezium-grade5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/trapezium-grade5/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://trapezium-grade5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/trapezium-grade5/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -1472,7 +1472,7 @@
           "title": "Parallelogram",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://parallelogram-grade5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/parallelogram/",
           "estimatedTime": "20 mins",
           "difficulty": "Advanced",
           "xpReward": 87,
@@ -1483,14 +1483,14 @@
             "title": "Parallelogram",
             "subtitle": "Learn all about Parallelogram in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://parallelogram-grade5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/parallelogram/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://parallelogram-grade5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/parallelogram/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -1502,7 +1502,7 @@
           "title": "Square",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://square-geometry-g5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/SQUARE/",
           "estimatedTime": "15 mins",
           "difficulty": "Beginner",
           "xpReward": 60,
@@ -1513,14 +1513,14 @@
             "title": "Square",
             "subtitle": "Learn all about Square in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://square-geometry-g5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/SQUARE/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://square-geometry-g5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/SQUARE/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -1562,7 +1562,7 @@
           "title": "Rhombus",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://rhombus-grade5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/rhombus-grade5/",
           "estimatedTime": "18 mins",
           "difficulty": "Intermediate",
           "xpReward": 70,
@@ -1573,14 +1573,14 @@
             "title": "Rhombus",
             "subtitle": "Learn all about Rhombus in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://rhombus-grade5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/rhombus-grade5/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://rhombus-grade5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/rhombus-grade5/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -1592,7 +1592,7 @@
           "title": "Lines of symmetry",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://lines-of-symmetry-g5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/lines-of-symmetry/",
           "estimatedTime": "20 mins",
           "difficulty": "Intermediate",
           "xpReward": 75,
@@ -1603,14 +1603,14 @@
             "title": "Lines of symmetry",
             "subtitle": "Learn all about Lines of symmetry in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://lines-of-symmetry-g5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/lines-of-symmetry/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://lines-of-symmetry-g5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/lines-of-symmetry/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -1630,7 +1630,7 @@
           "title": "Line graphs",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://line-graphs-grade-5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/line-graphs/",
           "estimatedTime": "20 mins",
           "difficulty": "Intermediate",
           "xpReward": 75,
@@ -1641,14 +1641,14 @@
             "title": "Line graphs",
             "subtitle": "Learn all about Line graphs in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://line-graphs-grade-5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/line-graphs/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://line-graphs-grade-5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/line-graphs/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -1690,7 +1690,7 @@
           "title": "Bar graphs",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://bar-graphs-grade-5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/Grade-7-Bar-Line-Pie-Charts/",
           "estimatedTime": "18 mins",
           "difficulty": "Beginner",
           "xpReward": 70,
@@ -1701,14 +1701,14 @@
             "title": "Bar graphs",
             "subtitle": "Learn all about Bar graphs in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://bar-graphs-grade-5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/Grade-7-Bar-Line-Pie-Charts/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://bar-graphs-grade-5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/Grade-7-Bar-Line-Pie-Charts/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -1720,7 +1720,7 @@
           "title": "Interpreting data",
           "status": "completed",
           "icon": "star",
-          "vercelLink": "https://grade-5-data-interperting.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/Grade-5-Data-interperting/",
           "estimatedTime": "19 mins",
           "difficulty": "Intermediate",
           "xpReward": 96,
@@ -1731,14 +1731,14 @@
             "title": "Interpreting data",
             "subtitle": "Learn all about Interpreting data in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://grade-5-data-interperting.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/Grade-5-Data-interperting/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://grade-5-data-interperting.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/Grade-5-Data-interperting/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -1750,7 +1750,7 @@
           "title": "Pie charts (basic interpretation)",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://pie-charts-grade-5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/Grade-7-Bar-Line-Pie-Charts/",
           "estimatedTime": "22 mins",
           "difficulty": "Advanced",
           "xpReward": 85,
@@ -1761,14 +1761,14 @@
             "title": "Pie charts (basic interpretation)",
             "subtitle": "Learn all about Pie charts (basic interpretation) in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://pie-charts-grade-5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/Grade-7-Bar-Line-Pie-Charts/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://pie-charts-grade-5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/Grade-7-Bar-Line-Pie-Charts/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
@@ -1780,7 +1780,7 @@
           "title": "Collecting data",
           "status": "active",
           "icon": "star",
-          "vercelLink": "https://collecting-data-grade-5.vercel.app/",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/collecting-data-grade-5/",
           "estimatedTime": "15 mins",
           "difficulty": "Beginner",
           "xpReward": 65,
@@ -1791,14 +1791,14 @@
             "title": "Collecting data",
             "subtitle": "Learn all about Collecting data in this exciting lesson!",
             "ctaText": "Start Learning →",
-            "ctaUrl": "https://collecting-data-grade-5.vercel.app/",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/collecting-data-grade-5/",
             "visualizerKey": "place-value",
             "visualizerData": {
               "number": 123
             }
           },
           "actionCards": {
-            "architecture": "https://collecting-data-grade-5.vercel.app/",
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/collecting-data-grade-5/",
             "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"

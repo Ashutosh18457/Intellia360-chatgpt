@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession, setSessionCookie } from "@/lib/auth/session";
 import { signToken } from "@/lib/auth/jwt";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import type { AuthResponse, AuthUser } from "@intellia360/shared/types/auth";
 
 export async function GET() {

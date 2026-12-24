@@ -6,7 +6,6 @@ import { useStudentContext } from "@/context/StudentContext";
 import { useAuth } from "@/context/AuthContext";
 import "@/styles/profile.css";
 import { apiFetch } from "@/lib/api";
-import { gradeLabel, STUDENT_GRADE_OPTIONS } from "@intellia360/shared/content/grades";
 
 // ─── Badges Master Catalogue ──────────────────────────────────────────────────
 
@@ -64,13 +63,27 @@ const BADGES_CATALOGUE: BadgeDef[] = [
   },
 ];
 
+const GRADE_OPTIONS = [
+  { value: "grade1", label: "Grade 1 Math" },
+  { value: "grade2", label: "Grade 2 Math" },
+  { value: "grade3", label: "Grade 3 Math" },
+  { value: "grade4", label: "Grade 4 Math" },
+  { value: "grade5", label: "Grade 5 Math" },
+  { value: "grade6", label: "Grade 6 Math" },
+  { value: "grade7", label: "Grade 7 Math" },
+  { value: "grade8", label: "Grade 8 Math" },
+  { value: "grade9", label: "Grade 9 Math" },
+  { value: "grade10", label: "Grade 10 Math" },
+  { value: "grade11", label: "Grade 11 Math" },
+  { value: "grade12", label: "Grade 12 Math" },
+];
+
 export default function StudentProfilePage() {
   const {
     studentName,
     studentEmail,
     currentGrade,
-    gradeReady,
-    applyProfile,
+    setCurrentGrade,
     curriculum,
     activeLessonData,
     xpPoints,
@@ -97,7 +110,7 @@ export default function StudentProfilePage() {
     studentName || user?.name || ""
   );
 
-  const [editGrade, setEditGrade] = useState(currentGrade);
+  const [editGrade, setEditGrade] = useState(currentGrade || "grade1");
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   const [profileMsg, setProfileMsg] = useState<{
@@ -223,15 +236,11 @@ export default function StudentProfilePage() {
     });
   }, [badgeFilter, earnedBadgeIds]);
 
-  // The grade on the student's profile — the same one the header shows.
-  const currentGradeLabel = gradeReady ? gradeLabel(currentGrade) : "Loading grade…";
-
-  const openEditProfile = () => {
-    setEditName(displayName);
-    setEditGrade(currentGrade);
-    setProfileMsg(null);
-    setIsEditModalOpen(true);
-  };
+  // Format Grade Label
+  const currentGradeLabel =
+    GRADE_OPTIONS.find(
+      (g) => g.value === currentGrade
+    )?.label || currentGrade.toUpperCase();
 
   // ── Handle Edit Profile Submit ──────────────────────────────────────────────
 
@@ -260,8 +269,7 @@ export default function StudentProfilePage() {
         },
         body: JSON.stringify({
           name: editName.trim(),
-          // Only a grade the student changed is sent; otherwise theirs stays.
-          ...(gradeReady && editGrade !== currentGrade ? { grade: editGrade } : {}),
+          grade: editGrade,
         }),
       });
 
@@ -269,13 +277,13 @@ export default function StudentProfilePage() {
 
       if (!res.ok || !json.success) {
         throw new Error(
-          json.errors?.grade?.[0] || json.message || "Failed to update profile"
+          json.message || "Failed to update profile"
         );
       }
 
-      // What the server saved, so the header, dashboard, courses and lessons
-      // all switch to it together.
-      applyProfile(json.data);
+      if (editGrade !== currentGrade) {
+        setCurrentGrade(editGrade);
+      }
 
       setProfileMsg({
         type: "success",
@@ -451,9 +459,12 @@ export default function StudentProfilePage() {
             <button
               type="button"
               className="sp-btn sp-btn-primary"
-              // The form starts from the saved grade, so it waits for it.
-              disabled={!gradeReady}
-              onClick={openEditProfile}
+              onClick={() => {
+                setEditName(displayName);
+                setEditGrade(currentGrade);
+                setProfileMsg(null);
+                setIsEditModalOpen(true);
+              }}
             >
               ✏️ Edit Profile
             </button>
@@ -1057,8 +1068,12 @@ export default function StudentProfilePage() {
                       padding: "6px 12px",
                       fontSize: "0.75rem",
                     }}
-                    disabled={!gradeReady}
-                    onClick={openEditProfile}
+                    onClick={() => {
+                      setEditName(displayName);
+                      setEditGrade(currentGrade);
+                      setProfileMsg(null);
+                      setIsEditModalOpen(true);
+                    }}
                   >
                     Edit
                   </button>
@@ -1209,20 +1224,18 @@ export default function StudentProfilePage() {
 
                 <div className="sp-form-group">
 
-                  <label className="sp-form-label" htmlFor="sp-edit-grade">
+                  <label className="sp-form-label">
                     Current Grade / Curriculum
                   </label>
 
                   <select
-                    id="sp-edit-grade"
                     className="sp-form-select"
                     value={editGrade}
                     onChange={(e) =>
                       setEditGrade(e.target.value)
                     }
-                    aria-describedby="sp-edit-grade-hint"
                   >
-                    {STUDENT_GRADE_OPTIONS.map((opt) => (
+                    {GRADE_OPTIONS.map((opt) => (
                       <option
                         key={opt.value}
                         value={opt.value}
@@ -1231,20 +1244,6 @@ export default function StudentProfilePage() {
                       </option>
                     ))}
                   </select>
-
-                  <span
-                    id="sp-edit-grade-hint"
-                    style={{
-                      display: "block",
-                      marginTop: 6,
-                      color: "#6b7280",
-                      fontSize: "0.75rem",
-                    }}
-                  >
-                    {editGrade !== currentGrade
-                      ? `Your lessons, courses and progress will switch to ${gradeLabel(editGrade)}.`
-                      : "The grade you study in. Your lessons and courses follow it."}
-                  </span>
 
                 </div>
 

@@ -11,8 +11,10 @@ from pydantic import ValidationError
 
 from app.config import Settings, get_settings
 from app.generation.answer_validator import AnswerValidator
-from app.generation.grounding_validator import GroundingValidator
-from app.generation.grounding_validator import _safe_eval_arith_with_status
+from app.generation.grounding_validator import (
+    GroundingValidator,
+    _safe_eval_arith_with_status,
+)
 from app.generation.prompt_builder import PromptBuilder
 from app.llm.base import (
     LLMAuthenticationError,
@@ -28,8 +30,8 @@ from app.llm.provider_factory import create_llm_provider
 from app.llm.token_budget import fit_prompt_within_budget
 from app.rag.citation_builder import build_citations
 from app.rag.context_builder import ContextBuilder
-from app.rag.retriever import GradeIsolatedRetriever, RetrievalValidationError
 from app.rag.math_query_expansion import expand_arithmetic_retrieval_query
+from app.rag.retriever import GradeIsolatedRetriever, RetrievalValidationError
 from app.schemas.generation import BuiltPrompt, GenerationRequest, GenerationResponse
 from app.schemas.retrieval import RetrievalRequest, RetrievalResponse, RetrievedChunkRecord, SourceCitation
 from app.schemas.vectors import VectorRecordMetadata, VectorSearchHit
@@ -92,7 +94,7 @@ def _deterministic_supported_arithmetic_answer(question: str) -> str | None:
     value,status=_safe_eval_arith_with_status(safe_expression)
     if status!="ok" or value is None:
         return None
-    display=safe_expression.replace("*","×").replace("/","÷")
+    display = safe_expression.replace("*", "\u00d7").replace("/", "\u00f7")
     result=str(value.numerator) if value.denominator==1 else f"{value.numerator}/{value.denominator}"
     operation=expanded.operations[0]
     method={
@@ -172,19 +174,22 @@ class CurriculumAnswerGenerator:
                 warnings=list(retrieval.warnings),
             )
         if retrieval.status == "insufficient_context":
+            clarification = getattr(retrieval, "clarification_message", None)
+            default_insufficient = (
+                f"I could not find enough relevant information in the Grade {retrieval.verified_grade} "
+                "curriculum materials to answer this question accurately."
+            )
             return GenerationResponse(
                 request_id=retrieval.request_id,
                 status="insufficient_context",
                 verified_grade=retrieval.verified_grade,
-                answer=(
-                    f"I could not find enough relevant information in the Grade {retrieval.verified_grade} "
-                    "curriculum materials to answer this question accurately."
-                ),
+                answer=clarification or default_insufficient,
                 citations=[],
                 retrieval_status=retrieval.status,
                 retrieval_latency_ms=retrieval.total_latency_ms,
                 total_latency_ms=total_ms,
                 warnings=list(retrieval.warnings),
+                error_code=retrieval.error_code,
             )
         if retrieval.status == "invalid_query":
             return GenerationResponse(
@@ -306,6 +311,7 @@ class CurriculumAnswerGenerator:
             chapter=req.chapter,
             lesson=req.lesson,
             topic=req.topic,
+            conversation_history=req.conversation_history,
         )
 
         # 1. Always execute authoritative GradeIsolatedRetriever first
@@ -678,7 +684,7 @@ class CurriculumAnswerGenerator:
             if answer_val.valid and grounding_val.grounded:
                 warnings.extend(grounding_val.warnings)
                 if answer_val.normalized_status == "insufficient_context":
-                    arithmetic_answer=_deterministic_supported_arithmetic_answer(req.question)
+                    arithmetic_answer = _deterministic_supported_arithmetic_answer(req.question)
                     if arithmetic_answer is not None and kept_citations:
                         return GenerationResponse(
                             request_id=request_id,
@@ -699,7 +705,10 @@ class CurriculumAnswerGenerator:
                             api_attempts=api_attempts,
                             network_retries=network_retries,
                             corrective_attempts=corrective_attempts,
-                            warnings=[*warnings,"Applied bounded arithmetic after Grade-isolated curriculum evidence confirmed the operation."],
+                            warnings=[
+                                *warnings,
+                                "Applied bounded arithmetic after Grade-isolated curriculum evidence confirmed the operation.",
+                            ],
                         )
                     return GenerationResponse(
                         request_id=request_id,

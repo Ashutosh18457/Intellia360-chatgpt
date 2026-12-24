@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- legacy Node script intentionally uses CommonJS. */
 const xlsx = require('xlsx');
 const wb = xlsx.readFile('src/data/reference/intellia_modules.xlsx');
 const fs = require('fs');

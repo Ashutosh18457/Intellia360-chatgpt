@@ -12,6 +12,7 @@ import {
 } from "@/lib/auth/rate-limit";
 import { requireEmailVerification } from "@/lib/auth/verification-policy";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import type { AuthResponse, AuthUser } from "@intellia360/shared/types/auth";
 
 // Pre-computed bcrypt hash of a fixed dummy string.

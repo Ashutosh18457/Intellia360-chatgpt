@@ -41,6 +41,7 @@ export const LESSON_MODULE_LABELS: Record<LessonModuleKey, string> = {
  */
 export const EMBEDDABLE_HOSTS: readonly string[] = [
   "*.vercel.app",
+  "*.cloudfront.net",
   "www.youtube.com",
   "youtube.com",
   "www.youtube-nocookie.com",
@@ -122,8 +123,8 @@ export function validateLessonModules(modules: LessonModules): LessonModuleError
     const framed = FRAMED_MODULES[key];
     if (framed && !url.startsWith("/") && !isEmbeddableUrl(url, framed)) {
       errors[key] = framed.video
-        ? "Students can't play this site here. Use a YouTube, Google Drive or *.vercel.app link."
-        : "Students can't open this site inside the lesson. Use a *.vercel.app or Google Drive link.";
+        ? "Students can't play this site here. Use a YouTube, Google Drive, *.vercel.app or *.cloudfront.net link."
+        : "Students can't open this site inside the lesson. Use a *.vercel.app, *.cloudfront.net or Google Drive link.";
     }
   }
   return errors;

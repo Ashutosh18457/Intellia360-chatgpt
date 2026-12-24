@@ -3,6 +3,7 @@ import { hashToken } from "@/lib/auth/token";
 import { signToken } from "@/lib/auth/jwt";
 import { setSessionCookie } from "@/lib/auth/session";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import type { AuthResponse, AuthUser } from "@intellia360/shared/types/auth";
 
 /**

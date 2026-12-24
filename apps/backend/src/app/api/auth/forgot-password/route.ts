@@ -4,6 +4,7 @@ import { sendPasswordResetEmail } from "@/lib/auth/email";
 import { generateRawToken, hashToken, RESET_TOKEN_TTL_MS } from "@/lib/auth/token";
 import { checkRateLimit, rateLimitHeaders, getClientIp } from "@/lib/auth/rate-limit";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
 // Generic response — anti-enumeration: always identical regardless of

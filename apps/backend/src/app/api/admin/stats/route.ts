@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { countGradesAndLessons } from "@/lib/content/lesson-count";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 

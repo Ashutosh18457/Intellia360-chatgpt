@@ -4,6 +4,7 @@ import { generateRawToken, hashToken, VERIFY_TOKEN_TTL_MS } from "@/lib/auth/tok
 import { sendVerificationEmail } from "@/lib/auth/email";
 import { checkRateLimit, rateLimitHeaders, getClientIp } from "@/lib/auth/rate-limit";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
 const ResendSchema = z.object({

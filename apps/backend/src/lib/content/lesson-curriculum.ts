@@ -19,18 +19,13 @@
  * then (for a lesson that already existed) by title. Once linked, the topic
  * records the lesson's id as `lessonId`, so a later rename keeps the link —
  * the lesson screen and the adaptive curriculum graph already read that alias.
- *
- * A chapter's title lives on the chapter in curriculum.json; that is what every
- * student screen shows. The lesson's `chapterTitle` is the editor's handle on
- * it: changing it renames the lesson's chapter, and moving a lesson to a
- * chapter id the grade does not have yet opens that chapter.
  */
 import {
   readStoreDocument,
   storePath,
   writeStoreDocument,
 } from "@/lib/content/curriculum-store";
-import { listLessons, type LessonContent } from "@/lib/content/lesson-store";
+import type { LessonContent } from "@/lib/content/lesson-store";
 import { recordAudit } from "@/lib/audit";
 import { isValidModuleUrl } from "@intellia360/shared/content/lesson-modules";
 
@@ -67,15 +62,6 @@ export function normalize(value: unknown): string {
 /** "Chapter 1 : Numbers to 200" and "Numbers to 200" name the same chapter. */
 function chapterKey(value: unknown): string {
   return normalize(value).replace(/^chapter\s*\d+\s*:?\s*/, "");
-}
-
-/**
- * A title that names no chapter: empty, or only "Chapter 3". Lessons created
- * without a chapter title used to get "Chapter 1" whatever chapter they were
- * in, so every new chapter showed students "Chapter 1".
- */
-export function isPlaceholderChapterTitle(value: unknown): boolean {
-  return chapterKey(value) === "";
 }
 
 function same(a: unknown, b: unknown): boolean {
@@ -126,53 +112,26 @@ export function findLessonTopic(doc: Json, lessonId: string, titles: string[] = 
   );
 }
 
-interface ChapterMatch {
-  chapter: Json;
-  /** How it was found. Only a chapter named by its id takes the lesson's chapter title. */
-  via: "id" | "title" | "created";
-}
-
-/**
- * The chapter a lesson names: by id, then by `title` (its "Chapter N :"
- * prefix ignored). Without a match a chapter is opened with that id, called
- * `title` or, when that is only a placeholder, after its own number.
- */
-function chapterFor(doc: Json, chapterId: unknown, title: unknown): ChapterMatch {
+/** The chapter a lesson names, by id and then by title; created when `create` is set and none matches. */
+function chapterFor(doc: Json, lesson: LessonContent, create: boolean): Json | null {
   const chapters = (doc.chapters as unknown[]).filter(isObject);
-  const id = text(chapterId);
-  const key = chapterKey(title);
-  const byId = id ? chapters.find((c) => c.id === id) : undefined;
-  if (byId) return { chapter: byId, via: "id" };
-  const byTitle = key ? chapters.find((c) => chapterKey(c.title) === key) : undefined;
-  if (byTitle) return { chapter: byTitle, via: "title" };
+  const id = text(lesson.chapterId);
+  const key = chapterKey(lesson.chapterTitle);
+  const found =
+    (id ? chapters.find((c) => c.id === id) : undefined) ??
+    (key ? chapters.find((c) => chapterKey(c.title) === key) : undefined);
+  if (found || !create) return found ?? null;
 
   const number = chapters.reduce((max, c) => Math.max(max, typeof c.chapterNumber === "number" ? c.chapterNumber : 0), 0) + 1;
   const chapter: Json = {
     id: id || `chap_${number}`,
     chapterNumber: number,
-    title: key ? text(title) : `Chapter ${number}`,
+    title: text(lesson.chapterTitle) || `Chapter ${number}`,
     topicsCount: 0,
     topics: [],
   };
   (doc.chapters as unknown[]).push(chapter);
-  return { chapter, via: "created" };
-}
-
-/**
- * Gives a chapter the title the lesson was saved with. The title belongs to
- * the chapter, so this renames it for every lesson in it. It applies when the
- * editor typed a new title, or when the chapter only has a placeholder.
- * Returns whether the title changed.
- */
-function applyChapterTitle(chapter: Json, lesson: LessonContent, previous: LessonContent | null): boolean {
-  const wanted = text(lesson.chapterTitle);
-  const current = text(chapter.title);
-  if (!wanted || wanted === current) return false;
-  const edited = !previous || text(previous.chapterTitle) !== wanted;
-  const fillsPlaceholder = isPlaceholderChapterTitle(current) && !isPlaceholderChapterTitle(wanted);
-  if (!edited && !fillsPlaceholder) return false;
-  chapter.title = wanted;
-  return true;
+  return chapter;
 }
 
 function heroOf(topic: Json): Json {
@@ -269,36 +228,10 @@ function applyChanges(topic: Json, lesson: LessonContent, previous: LessonConten
 
 export type CurriculumChange = "created" | "updated" | "unchanged";
 
-/** A chapter whose title students see changed. */
-export interface ChapterRename {
-  chapterId: string;
-  from: string;
-  to: string;
-}
-
-export interface ChapterRef {
-  id: string;
-  title: string;
-}
-
 export interface CurriculumSync {
   curriculum: Json;
   change: CurriculumChange;
   topicId: string | null;
-  /** The chapter the lesson's topic is in afterwards; null for a standalone topic. */
-  chapter: ChapterRef | null;
-  /** Set when this save gave that chapter a new title. */
-  renamed: ChapterRename | null;
-}
-
-function chapterRef(chapter: Json | null): ChapterRef | null {
-  return chapter ? { id: text(chapter.id), title: text(chapter.title) } : null;
-}
-
-/** Applies the lesson's chapter title to `chapter`, recording the rename. */
-function retitle(chapter: Json, lesson: LessonContent, previous: LessonContent | null): ChapterRename | null {
-  const from = text(chapter.title);
-  return applyChapterTitle(chapter, lesson, previous) ? { chapterId: text(chapter.id), from, to: text(chapter.title) } : null;
 }
 
 /**
@@ -319,12 +252,10 @@ export function syncLessonIntoCurriculum(
   const spot = findLessonTopic(doc, lessonId, titles);
 
   if (!spot) {
-    const { chapter, via } = chapterFor(doc, lesson.chapterId, lesson.chapterTitle);
-    // A chapter matched by its title already has that name.
-    const renamed = via === "id" ? retitle(chapter, lesson, null) : null;
+    const chapter = chapterFor(doc, lesson, true)!;
     (chapter.topics as unknown[]).push(newTopic(lessonId, lesson));
     recount(chapter);
-    return { curriculum: doc, change: "created", topicId: lessonId, chapter: chapterRef(chapter), renamed };
+    return { curriculum: doc, change: "created", topicId: lessonId };
   }
 
   const before = JSON.stringify(doc);
@@ -332,91 +263,22 @@ export function syncLessonIntoCurriculum(
   if (topic.id !== lessonId && topic.lessonId !== lessonId) topic.lessonId = lessonId;
   applyChanges(topic, lesson, previous);
 
-  let chapter = spot.chapter;
-  let renamed: ChapterRename | null = null;
-  const movedTo = text(lesson.chapterId);
-  if (previous && movedTo && movedTo !== text(previous.chapterId)) {
-    // The editor moved the lesson. An unchanged chapter title is the old
-    // chapter's, so it neither picks the target nor names a new chapter.
-    const titleEdited = text(previous.chapterTitle) !== text(lesson.chapterTitle);
-    const target = chapterFor(doc, movedTo, titleEdited ? lesson.chapterTitle : "");
-    if (target.via === "id" && titleEdited) renamed = retitle(target.chapter, lesson, previous);
-    if (target.chapter !== spot.chapter && Array.isArray(target.chapter.topics)) {
+  // Moving chapters only when the editor changed the lesson's chapter.
+  if (previous && !same(previous.chapterId, lesson.chapterId)) {
+    const target = chapterFor(doc, lesson, false);
+    if (target && target !== spot.chapter && Array.isArray(target.topics)) {
       spot.list.splice(spot.list.indexOf(topic), 1);
-      target.chapter.topics.push(topic);
+      target.topics.push(topic);
       recount(spot.chapter);
-      recount(target.chapter);
+      recount(target);
     }
-    chapter = target.chapter;
-  } else if (chapter) {
-    renamed = retitle(chapter, lesson, previous);
   }
 
   return {
     curriculum: doc,
     change: JSON.stringify(doc) === before ? "unchanged" : "updated",
     topicId: typeof topic.id === "string" ? topic.id : null,
-    chapter: chapterRef(chapter),
-    renamed,
   };
-}
-
-/**
- * The chapter a new lesson will be placed in, as students will see it, so
- * the lesson file can record the same id and title. Null when `curriculum`
- * is not an object.
- */
-export function placeNewLesson(curriculum: unknown, lessonId: string, lesson: LessonContent): ChapterRef | null {
-  return syncLessonIntoCurriculum(curriculum, lessonId, lesson, null)?.chapter ?? null;
-}
-
-type LessonFile = { lessonId: string; content: LessonContent | null };
-
-/**
- * Gives chapters that still show a placeholder title the title their lessons
- * were saved with. Until lesson saves renamed chapters, an editor's chapter
- * title only reached the lesson file, so students kept seeing "Chapter 1". The
- * title most of the chapter's lessons carry wins. A chapter where no lesson
- * has a title is at least named after its own number, so chapter 4 no longer
- * says "Chapter 1".
- *
- * Mutates `doc` and returns what changed. `skip` is a chapter this save just
- * titled, which keeps what the editor typed.
- */
-export function adoptSavedChapterTitles(doc: Json, files: LessonFile[], skip: string | null = null): ChapterRename[] {
-  const votes = new Map<Json, Map<string, number>>();
-  for (const { lessonId, content } of files) {
-    const title = text(content?.chapterTitle);
-    if (!content || isPlaceholderChapterTitle(title)) continue;
-    const chapter = findLessonTopic(doc, lessonId, [text(content.title)])?.chapter;
-    if (!chapter || !isPlaceholderChapterTitle(chapter.title)) continue;
-    // A lesson file that names a different chapter is about that chapter.
-    const named = text(content.chapterId);
-    if (named && named !== text(chapter.id)) continue;
-    const tally = votes.get(chapter) ?? new Map<string, number>();
-    tally.set(title, (tally.get(title) ?? 0) + 1);
-    votes.set(chapter, tally);
-  }
-
-  const renamed: ChapterRename[] = [];
-  for (const chapter of Array.isArray(doc.chapters) ? doc.chapters.filter(isObject) : []) {
-    const from = text(chapter.title);
-    if (!isPlaceholderChapterTitle(from) || (skip && text(chapter.id) === skip)) continue;
-
-    let to = "";
-    const tally = votes.get(chapter);
-    if (tally) {
-      let best = 0;
-      for (const [title, count] of tally) if (count > best) [best, to] = [count, title];
-    } else if (typeof chapter.chapterNumber === "number" && chapter.chapterNumber > 0) {
-      to = `Chapter ${chapter.chapterNumber}`;
-    }
-    if (!to || to === from) continue;
-
-    chapter.title = to;
-    renamed.push({ chapterId: text(chapter.id), from, to });
-  }
-  return renamed;
 }
 
 /** The curriculum without the topic the editor created for `lessonId`; null when there is none. */
@@ -434,20 +296,8 @@ export function removeLessonFromCurriculum(curriculum: unknown, lessonId: string
 
 export interface CurriculumUpdate {
   change: CurriculumChange | "removed";
-  /** Chapters whose title students see changed with this save. */
-  renamedChapters?: ChapterRename[];
   /** Set when the lesson was saved but the curriculum could not be updated. */
   error?: string;
-}
-
-/** The grade's lesson files, for adoptSavedChapterTitles; none when they can't be read. */
-async function gradeLessonFiles(gradeId: string): Promise<LessonFile[]> {
-  try {
-    return await listLessons(gradeId);
-  } catch (err) {
-    console.error("[lesson-curriculum] could not list lessons for", gradeId, err);
-    return [];
-  }
 }
 
 interface UpdateArgs {
@@ -476,22 +326,10 @@ export async function updateCurriculumForLesson(args: UpdateArgs): Promise<Curri
 
     let next: Json | null;
     let change: CurriculumUpdate["change"];
-    const renamedChapters: ChapterRename[] = [];
     if (args.lesson) {
       const sync = syncLessonIntoCurriculum(current, args.lessonId, args.lesson, args.previous);
       next = sync && sync.change !== "unchanged" ? sync.curriculum : null;
       change = sync?.change ?? "unchanged";
-      if (sync?.renamed) renamedChapters.push(sync.renamed);
-
-      // Chapters titled before lesson saves renamed chapters get their title
-      // now. The lesson just saved is among the files.
-      const working = next ?? structuredClone(current);
-      const adopted = adoptSavedChapterTitles(working, await gradeLessonFiles(args.gradeId), sync?.renamed?.chapterId);
-      if (adopted.length > 0) {
-        next = working;
-        renamedChapters.push(...adopted);
-        if (change === "unchanged") change = "updated";
-      }
     } else {
       next = removeLessonFromCurriculum(current, args.lessonId);
       change = next ? "removed" : "unchanged";
@@ -512,7 +350,7 @@ export async function updateCurriculumForLesson(args: UpdateArgs): Promise<Curri
       after: next,
       request: args.request,
     });
-    return renamedChapters.length > 0 ? { change, renamedChapters } : { change };
+    return { change };
   } catch (err) {
     console.error("[lesson-curriculum] could not update", relPath, "for", args.lessonId, err);
     return {
@@ -525,14 +363,11 @@ export async function updateCurriculumForLesson(args: UpdateArgs): Promise<Curri
 /** One sentence for the editor about what students now see. */
 export function describeCurriculumUpdate(update: CurriculumUpdate): string {
   if (update.error) return `Students' course list was not updated: ${update.error}`;
-  const titles = (update.renamedChapters ?? []).map((r) => `"${r.to}"`);
-  const renamed =
-    titles.length === 0 ? "" : ` Chapter title${titles.length === 1 ? "" : "s"} students now see: ${titles.join(", ")}.`;
   switch (update.change) {
     case "created":
-      return `It is now in the students' course list.${renamed}`;
+      return "It is now in the students' course list.";
     case "updated":
-      return `Students' course list updated.${renamed}`;
+      return "Students' course list updated.";
     case "removed":
       return "It was removed from the students' course list.";
     default:

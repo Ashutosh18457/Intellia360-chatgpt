@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireStudentSession } from "@/lib/student/require-student-session";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
-import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { linkWithCode } from "@/lib/billing/family";
 import { billingErrorResponse, ok, readJson, validationError } from "@/lib/billing/http";
 import { recordAudit } from "@/lib/audit";
@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return validationError("Enter the code from your child's account.");
 
   try {
-    const learnerId = await linkWithCode(db, session.userId, parsed.data.code, new Date());
+    const learnerId = await linkWithCode(billingDb, session.userId, parsed.data.code, new Date());
     await recordAudit({
       actor: { userId: session.userId, email: session.email, role: session.role },
       action: "billing.family.link",

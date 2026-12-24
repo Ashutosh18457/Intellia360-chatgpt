@@ -1,0 +1,176 @@
+name: Lessons — build & deploy all to S3 + CloudFront
+
+on:
+  workflow_dispatch:
+    inputs:
+      single_repo:
+        description: "Deploy one lesson only (leave blank to deploy all)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-lessons:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    environment: production
+    env:
+      BUCKET: intellia360-lessons-prod
+      CLOUDFRONT_DISTRIBUTION_ID: ${{ vars.LESSONS_CLOUDFRONT_DISTRIBUTION_ID }}
+      GH_TOKEN: ${{ secrets.LESSONS_GITHUB_TOKEN }}
+      ORG: Intellia-SG
+      SKIP_REPOS: "intellia360-final private-ai"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Get lesson repo list
+        id: repos
+        run: |
+          set -euo pipefail
+
+          if [[ -n "${{ github.event.inputs.single_repo }}" ]]; then
+            echo "repos=${{ github.event.inputs.single_repo }}" >> $GITHUB_OUTPUT
+            echo "Single repo mode: ${{ github.event.inputs.single_repo }}"
+            exit 0
+          fi
+
+          all_repos=""
+          page=1
+          while true; do
+            response=$(curl -sf \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/orgs/$ORG/repos?per_page=100&page=$page&sort=updated")
+
+            names=$(echo "$response" | jq -r '.[] | select(.language == "JavaScript") | .name')
+            if [[ -z "$names" ]]; then break; fi
+            all_repos="$all_repos $names"
+
+            count=$(echo "$response" | jq '. | length')
+            if [[ "$count" -lt 100 ]]; then break; fi
+            page=$((page + 1))
+          done
+
+          filtered=""
+          for repo in $all_repos; do
+            skip=false
+            for skip_name in $SKIP_REPOS; do
+              if [[ "$repo" == "$skip_name" ]]; then skip=true; break; fi
+            done
+            if [[ "$skip" == "false" ]]; then
+              filtered="$filtered $repo"
+            fi
+          done
+
+          filtered=$(echo "$filtered" | xargs)
+          echo "repos=$filtered" >> $GITHUB_OUTPUT
+          echo "Found $(echo $filtered | wc -w) lesson repos to deploy"
+
+      - name: Build & deploy each lesson
+        run: |
+          set -uo pipefail
+
+          REPOS="${{ steps.repos.outputs.repos }}"
+          FAILED=""
+          DEPLOYED=0
+          TOTAL=$(echo $REPOS | wc -w | xargs)
+
+          for repo in $REPOS; do
+            CURRENT=$((DEPLOYED + ${#FAILED} + 1))
+            echo ""
+            echo "================================================"
+            echo "▶ Building: $repo"
+            echo "================================================"
+
+            df -h / | tail -1 | awk '{print "Disk free: " $4}'
+
+            LESSON_DIR="/tmp/lesson-${repo}"
+
+            if ! git clone --depth 1 \
+              "https://x-access-token:${GH_TOKEN}@github.com/${ORG}/${repo}.git" \
+              "$LESSON_DIR" 2>&1; then
+              echo "⚠ SKIP: could not clone $repo"
+              FAILED="$FAILED $repo(clone-failed)"
+              continue
+            fi
+
+            cd "$LESSON_DIR"
+
+            if ! npm ci --no-audit --no-fund 2>&1; then
+              echo "⚠ SKIP: npm ci failed for $repo"
+              FAILED="$FAILED $repo(install-failed)"
+              cd /; rm -rf "$LESSON_DIR"
+              continue
+            fi
+
+            npm cache clean --force 2>/dev/null || true
+
+            if ! npx vite build --base="/${repo}/" 2>&1; then
+              echo "⚠ SKIP: build failed for $repo"
+              FAILED="$FAILED $repo(build-failed)"
+              cd /; rm -rf "$LESSON_DIR"
+              continue
+            fi
+
+            if [[ ! -d "dist" ]]; then
+              echo "⚠ SKIP: no dist/ folder for $repo"
+              FAILED="$FAILED $repo(no-dist)"
+              cd /; rm -rf "$LESSON_DIR"
+              continue
+            fi
+
+            echo "⬆ Uploading $repo to s3://$BUCKET/$repo/"
+
+            aws s3 sync "dist/assets" "s3://$BUCKET/$repo/assets" \
+              --cache-control "public,max-age=31536000,immutable" \
+              --no-progress
+
+            aws s3 sync "dist" "s3://$BUCKET/$repo/" \
+              --delete \
+              --exclude "assets/*" \
+              --cache-control "public,max-age=0,s-maxage=86400,must-revalidate" \
+              --no-progress
+
+            echo "✓ Deployed $repo"
+            DEPLOYED=$((DEPLOYED + 1))
+
+            # Aggressive cleanup
+            cd /
+            rm -rf "$LESSON_DIR"
+            rm -rf ~/.npm/_cacache 2>/dev/null || true
+          done
+
+          echo ""
+          echo "================================================"
+          echo "✅ Deployed: $DEPLOYED lessons"
+          if [[ -n "$FAILED" ]]; then
+            echo "⚠ Issues:$FAILED"
+            echo "Re-run individually using the 'single_repo' workflow input."
+          fi
+          echo "================================================"
+
+      - name: Invalidate CloudFront
+        if: always()
+        run: |
+          if [[ -n "${CLOUDFRONT_DISTRIBUTION_ID:-}" ]]; then
+            aws cloudfront create-invalidation \
+              --distribution-id "$CLOUDFRONT_DISTRIBUTION_ID" \
+              --paths "/*"
+            echo "✓ CloudFront invalidated"
+          else
+            echo "⚠ LESSONS_CLOUDFRONT_DISTRIBUTION_ID not set — add it as a GitHub variable to enable cache invalidation"
+          fi

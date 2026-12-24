@@ -19,12 +19,12 @@ import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { hashPassword } from "@/lib/auth/hash";
 import { PasswordSchema } from "@/lib/auth/validation";
 import { ALL_ROLES } from "@intellia360/shared/auth/roles";
-import { DEFAULT_STUDENT_GRADE } from "@intellia360/shared/content/grades";
 import { requireEmailVerification } from "@/lib/auth/verification-policy";
-import { StudentGradeSchema } from "@/lib/student/grade";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { notDeleted, hasRequestedRole, literalSearch } from "@/lib/db-filters";
+import { StudentGradeSchema } from "@/lib/student/grade";
 import { Role } from "@prisma/client";
 import type { Prisma } from "@prisma/client";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
@@ -48,8 +48,6 @@ export interface AdminUserRow {
   xpPoints?:     number;
   learningGems?: number;
   lastActiveDate?: string | null;
-  /** Demo account: the whole site and every grade without paying. */
-  fullAccess?:   boolean;
   classesCount?: number;
 }
 
@@ -64,7 +62,7 @@ const ROW_SELECT = {
   createdAt:     true,
   deletedAt:     true,
   studentProfile: {
-    select: { grade: true, school: true, xpPoints: true, learningGems: true, lastActiveDate: true, fullAccess: true },
+    select: { grade: true, school: true, xpPoints: true, learningGems: true, lastActiveDate: true },
   },
   teacherProfile: {
     select: { schoolName: true, subject: true, _count: { select: { classes: true } } },
@@ -90,7 +88,6 @@ function toRow(u: UserRecord): AdminUserRow {
     xpPoints:       u.studentProfile?.xpPoints,
     learningGems:   u.studentProfile?.learningGems,
     lastActiveDate: u.studentProfile?.lastActiveDate?.toISOString() ?? null,
-    ...(u.studentProfile ? { fullAccess: u.studentProfile.fullAccess === true } : {}),
     classesCount:   u.teacherProfile?._count.classes,
   };
 }
@@ -187,10 +184,8 @@ const CreateUserSchema = z.object({
   email:    z.string().trim().toLowerCase().email("Enter a valid email address"),
   password: PasswordSchema,
   role:     z.enum(ALL_ROLES),
-  // Learner accounts (STUDENT, PARENT) only; ignored for other roles.
-  grade:      StudentGradeSchema.optional(),
-  school:     z.string().trim().max(120).optional(),
-  /** Demo account: the whole site and every grade without paying. */
+  grade: StudentGradeSchema.optional(),
+  school: z.string().trim().optional(),
   fullAccess: z.boolean().optional(),
 });
 
@@ -239,8 +234,7 @@ export async function POST(request: NextRequest) {
         role:          role as Role,
         emailVerified: !requireEmailVerification(),
       },
-      // emailVerified tells the admin screen whether the person can sign in straight away.
-      select: { id: true, name: true, email: true, role: true, emailVerified: true },
+      select: { id: true, name: true, email: true, role: true },
     });
 
     // Same profile rules as a role change — every page for the role reads it.
@@ -252,9 +246,9 @@ export async function POST(request: NextRequest) {
       await tx.studentProfile.create({
         data: {
           userId:         u.id,
-          grade:          grade ?? DEFAULT_STUDENT_GRADE,
-          school:         school || null,
-          fullAccess:     fullAccess === true,
+          grade:          grade ?? "grade1",
+          school,
+          fullAccess: fullAccess ?? false,
           xpPoints:       0,
           learningGems:   0,
           streakDays:     1,
@@ -266,14 +260,13 @@ export async function POST(request: NextRequest) {
     return u;
   });
 
-  const learner = role === "STUDENT" || role === "PARENT";
   await recordAudit({
     actor: { userId: session.userId, email: session.email, role: session.role },
     action: "user.create",
     entityType: "User",
     entityId: created.id,
-    summary: `Created ${created.email} as ${created.role}${learner && fullAccess ? " with full access (demo)" : ""}`,
-    after: { role: created.role, ...(learner ? { grade: grade ?? DEFAULT_STUDENT_GRADE, fullAccess: fullAccess === true } : {}) },
+    summary: `Created ${created.email} as ${created.role}`,
+    after: { role: created.role },
     request,
   });
 

@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import AdminLayout from "@/components/admin/AdminLayout";
 import ReusableTable, { ColumnDef } from "@/components/admin/ReusableTable";
-import { createStudent, fetchStudents, updateStudent, deleteUser, StudentRow } from "@/data/admin/tables";
+import { fetchStudents, updateUserName, deleteUser, StudentRow } from "@/data/admin/tables";
 import { Users, Award, Zap } from "@/components/admin/icons";
-import { gradeLabel, STUDENT_GRADE_OPTIONS } from "@intellia360/shared/content/grades";
+import { apiFetch } from "@/lib/api";
 
 /** Random per-account temp password — never reused across students. */
 function generateTempPassword(): string {
@@ -15,48 +15,40 @@ function generateTempPassword(): string {
   return `Sg${random}!1`;
 }
 
-/* ─── Full access switch (Add and Edit) ─────────────────────────────────────── */
-function FullAccessToggle({ checked, onChange }: { checked: boolean; onChange: (value: boolean) => void }) {
-  return (
-    <label style={{ display:"flex", gap:10, alignItems:"flex-start", padding:"10px 12px", borderRadius:10, border:"1.5px solid #e2e8f0", background: checked ? "#fff7ed" : "#fff", cursor:"pointer" }}>
-      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} style={{ marginTop:3 }} />
-      <span style={{ display:"flex", flexDirection:"column", gap:2 }}>
-        <span style={{ fontSize:13, fontWeight:700, color:"#1e1b4b" }}>Full access (demo account)</span>
-        <span style={{ fontSize:11.5, color:"#64748b" }}>
-          The whole site without paying, including IntelliaPlay and no daily limits, and every grade:
-          a grade picker in the student&apos;s header switches between Grade 1 and Grade 12.
-        </span>
-      </span>
-    </label>
-  );
-}
-
 /* ─── Add Student Modal ─────────────────────────────────────────────────────── */
 function AddStudentModal({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
   const [form, setForm] = useState({ name: "", email: "", grade: "grade1", school: "" });
-  const [fullAccess, setFullAccess] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState<{ emailVerified: boolean } | null>(null);
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const [tempPassword] = useState(generateTempPassword);
+
+  const GRADES = ["grade1","grade2","grade3","grade4","grade5","grade6","grade7","grade8","grade9","grade10"];
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.name.trim() || !form.email.trim()) { setError("Name and email are required."); return; }
     setSaving(true); setError("");
-    // The admin API, not public sign-up: sign-up signs whoever calls it in as
-    // the new account, which signed the administrator out.
-    const result = await createStudent({
-      name: form.name.trim(),
-      email: form.email.trim(),
-      password: tempPassword,
-      grade: form.grade,
-      school: form.school.trim() || undefined,
-      fullAccess,
-    });
-    setSaving(false);
-    if (result.success) { setSaved({ emailVerified: result.emailVerified !== false }); onCreated(); }
-    else { setError(result.message); }
+    try {
+      const res = await apiFetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: form.name,
+          email: form.email,
+          password: tempPassword,
+          confirmPassword: tempPassword,
+          requestedRole: "STUDENT",
+          grade: form.grade,
+          school: form.school || undefined,
+          agreeToTerms: true,
+        }),
+      });
+      const json = await res.json();
+      if (json.success) { setSaved(true); onCreated(); }
+      else { setError(json.message ?? "Failed to add student."); }
+    } catch { setError("Network error. Please try again."); }
+    finally { setSaving(false); }
   }
 
   const f = (k: keyof typeof form, label: string, type = "text", placeholder = "") => (
@@ -85,10 +77,9 @@ function AddStudentModal({ onClose, onCreated }: { onClose: () => void; onCreate
                 <label style={{ fontSize:12, fontWeight:600, color:"#475569" }}>Grade</label>
                 <select value={form.grade} onChange={e => setForm(p => ({ ...p, grade: e.target.value }))}
                   style={{ padding:"9px 12px", borderRadius:8, border:"1.5px solid #e2e8f0", fontSize:13, outline:"none", background:"#fff" }}>
-                  {STUDENT_GRADE_OPTIONS.map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
+                  {GRADES.map(g => <option key={g} value={g}>{g.replace("grade","Grade ")}</option>)}
                 </select>
               </div>
-              <FullAccessToggle checked={fullAccess} onChange={setFullAccess} />
               <div style={{ display:"flex", gap:10, justifyContent:"flex-end", marginTop:8 }}>
                 <button type="button" onClick={onClose} style={{ padding:"9px 18px", border:"1.5px solid #e2e8f0", borderRadius:10, background:"#fff", fontSize:13, fontWeight:600, cursor:"pointer", color:"#475569" }}>Cancel</button>
                 <button type="submit" disabled={saving} style={{ padding:"9px 20px", border:"none", borderRadius:10, background:"linear-gradient(135deg,#f97316,#ea580c)", color:"#fff", fontSize:13, fontWeight:700, cursor:"pointer", opacity:saving ? .6 : 1 }}>
@@ -100,15 +91,8 @@ function AddStudentModal({ onClose, onCreated }: { onClose: () => void; onCreate
         ) : (
           <div style={{ textAlign:"center", padding:"20px 0" }}>
             <div style={{ fontSize:48, marginBottom:12 }}>🎓</div>
-            <h2 style={{ fontSize:18, fontWeight:800, color:"#1e1b4b", marginBottom:8 }}>{fullAccess ? "Demo Account Added!" : "Student Added!"}</h2>
-            <p style={{ fontSize:13, color:"#64748b", marginBottom:20 }}>
-              Account created for <strong>{form.name}</strong> (<strong>{form.email}</strong>)
-              {fullAccess ? " with full access to the site and every grade" : ""}.
-              Temporary password: <code style={{background:"#f1f5f9",padding:"2px 6px",borderRadius:4}}>{tempPassword}</code>
-              {saved.emailVerified
-                ? " They can sign in now and change it from their profile."
-                : " They need to verify their email before signing in: they can ask for the link at Resend verification on the sign-in page."}
-            </p>
+            <h2 style={{ fontSize:18, fontWeight:800, color:"#1e1b4b", marginBottom:8 }}>Student Added!</h2>
+            <p style={{ fontSize:13, color:"#64748b", marginBottom:20 }}>Account created for <strong>{form.name}</strong>. A verification email has been sent to <strong>{form.email}</strong>. Temporary password: <code style={{background:"#f1f5f9",padding:"2px 6px",borderRadius:4}}>{tempPassword}</code></p>
             <button onClick={onClose} style={{ padding:"10px 24px", border:"none", borderRadius:10, background:"linear-gradient(135deg,#f97316,#ea580c)", color:"#fff", fontWeight:700, cursor:"pointer" }}>Done</button>
           </div>
         )}
@@ -120,22 +104,14 @@ function AddStudentModal({ onClose, onCreated }: { onClose: () => void; onCreate
 /* ─── Edit Student Modal ────────────────────────────────────────────────────── */
 function EditStudentModal({ student, onClose, onSaved }: { student: StudentRow; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(student.name);
-  // The same grade the student sees in their header and changes on Profile.
-  const [grade, setGrade] = useState(student.gradeId ?? "");
-  const [fullAccess, setFullAccess] = useState(student.fullAccess);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const gradeChanged = grade !== "" && grade !== student.gradeId;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) { setError("Name is required."); return; }
     setSaving(true); setError("");
-    const result = await updateStudent(student.id, {
-      name: name.trim(),
-      ...(gradeChanged ? { grade } : {}),
-      ...(fullAccess !== student.fullAccess ? { fullAccess } : {}),
-    });
+    const result = await updateUserName(student.id, name.trim());
     setSaving(false);
     if (result.success) { onSaved(); onClose(); }
     else { setError(result.message); }
@@ -155,25 +131,6 @@ function EditStudentModal({ student, onClose, onSaved }: { student: StudentRow; 
             <input value={name} onChange={e => setName(e.target.value)}
               style={{ padding:"9px 12px", borderRadius:8, border:"1.5px solid #e2e8f0", fontSize:13, outline:"none" }} />
           </div>
-          <div style={{ display:"flex", flexDirection:"column", gap:4 }}>
-            <label htmlFor="edit-student-grade" style={{ fontSize:12, fontWeight:600, color:"#475569" }}>Grade</label>
-            <select id="edit-student-grade" value={grade} onChange={e => setGrade(e.target.value)}
-              style={{ padding:"9px 12px", borderRadius:8, border:"1.5px solid #e2e8f0", fontSize:13, outline:"none", background:"#fff" }}>
-              {!student.gradeId && <option value="" disabled>Choose a grade</option>}
-              {STUDENT_GRADE_OPTIONS.map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
-            </select>
-            <span style={{ fontSize:11.5, color:"#64748b" }}>
-              {gradeChanged
-                ? `${student.name}'s lessons, courses and progress switch to ${gradeLabel(grade)} the next time they open the app.`
-                : "The grade the student studies in. They can also change it on their Profile page."}
-            </span>
-          </div>
-          <FullAccessToggle checked={fullAccess} onChange={setFullAccess} />
-          {student.fullAccess && !fullAccess && (
-            <span style={{ fontSize:11.5, color:"#b45309" }}>
-              Turning this off makes it a normal learner account again: it needs a membership and keeps one grade.
-            </span>
-          )}
           <div style={{ display:"flex", gap:10, justifyContent:"flex-end", marginTop:8 }}>
             <button type="button" onClick={onClose} style={{ padding:"9px 18px", border:"1.5px solid #e2e8f0", borderRadius:10, background:"#fff", fontSize:13, fontWeight:600, cursor:"pointer", color:"#475569" }}>Cancel</button>
             <button type="submit" disabled={saving} style={{ padding:"9px 20px", border:"none", borderRadius:10, background:"linear-gradient(135deg,#f97316,#ea580c)", color:"#fff", fontSize:13, fontWeight:700, cursor:"pointer", opacity:saving ? .6 : 1 }}>
@@ -205,19 +162,6 @@ export default function AdminStudentsPage() {
   };
 
   useEffect(() => { loadStudents(); }, []);
-
-  // Users & Roles links a student here as /admin/students?edit=<userId>: open
-  // their Edit window (grade, demo access) once the list has loaded.
-  const editLinkHandled = useRef(false);
-  useEffect(() => {
-    if (loading || editLinkHandled.current) return;
-    editLinkHandled.current = true;
-    const id = new URLSearchParams(window.location.search).get("edit");
-    const row = id ? students.find((s) => s.id === id) : undefined;
-    // One-time deep-link handoff after the first load, not a render-driven update.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (row) setEditingStudent(row);
-  }, [loading, students]);
 
   /* =========================================
      Dynamic Student Statistics
@@ -302,14 +246,6 @@ export default function AdminStudentsPage() {
 
             <div className="text-xs text-slate-500">
               {row.grade}
-              {row.fullAccess && (
-                <span
-                  title="Full access (demo account): the whole site and every grade"
-                  style={{ marginLeft:6, padding:"1px 7px", borderRadius:999, background:"#fff7ed", color:"#c2410c", fontWeight:700, fontSize:10.5 }}
-                >
-                  Demo
-                </span>
-              )}
             </div>
           </div>
         </div>

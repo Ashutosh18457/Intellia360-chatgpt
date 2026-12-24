@@ -13,7 +13,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
-import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { adminPlans, savePlans } from "@/lib/billing/state";
 import { billingErrorResponse, ok, readJson, validationError } from "@/lib/billing/http";
 import { recordAudit } from "@/lib/audit";
@@ -48,7 +48,7 @@ export async function GET() {
   const { errorResponse } = await requireAdminSession();
   if (errorResponse) return errorResponse;
   try {
-    return ok(await adminPlans(db));
+    return ok(await adminPlans(billingDb));
   } catch (err) {
     return billingErrorResponse(err, "admin/billing/plans");
   }
@@ -62,9 +62,9 @@ export async function PUT(request: NextRequest) {
   if (!parsed.success) return validationError(parsed.error.issues[0]?.message ?? "Invalid plans");
 
   try {
-    const before = await adminPlans(db);
-    await savePlans(db, parsed.data.plans, session.email);
-    const after = await adminPlans(db);
+    const before = await adminPlans(billingDb);
+    await savePlans(billingDb, parsed.data.plans, session.email);
+    const after = await adminPlans(billingDb);
     await recordAudit({
       actor: { userId: session.userId, email: session.email, role: session.role },
       action: "billing.plans.update",

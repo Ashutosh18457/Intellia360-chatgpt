@@ -23,6 +23,7 @@ import { z } from "zod";
 import { requireStudentSession } from "@/lib/student/require-student-session";
 import { requireMembership } from "@/lib/billing/guards";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { gradeQuiz, xpForScore } from "@/lib/student/practice-quiz";
 import { submitQuizSession } from "@/lib/adaptive/quiz-session";
 import { getAdaptiveOverview, isAdaptiveQuizId } from "@/lib/adaptive/service";
@@ -66,7 +67,7 @@ export async function POST(request: NextRequest) {
 
   try {
     if (sessionId) {
-      const outcome = await submitQuizSession(db, { userId: session.userId, sessionId, quizId, answers });
+      const outcome = await submitQuizSession(db as unknown as import("@/lib/adaptive/quiz-session").SessionDb, { userId: session.userId, sessionId, quizId, answers });
       if (!outcome.ok) return fail(outcome.error.status, outcome.error.message);
 
       // What to do next, from the updated profile. Best-effort: the graded

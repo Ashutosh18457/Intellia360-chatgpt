@@ -2,9 +2,9 @@
  * Buying, verifying, cancelling and changing a plan.
  *
  * The browser only ever says WHAT to buy (plan, period, learners, country,
- * currency) and which grade each learner is in. Every amount comes from the
- * price book here, and access is only granted after Razorpay's signature checks
- * out and Razorpay itself confirms the subscription or order.
+ * currency). Every amount comes from the price book here, and access is only
+ * granted after Razorpay's signature checks out and Razorpay itself confirms
+ * the subscription or order.
  */
 import crypto from "crypto";
 import {
@@ -24,7 +24,6 @@ import {
 } from "@intellia360/shared/billing/plans";
 import { currencyExponent, formatMoney } from "@intellia360/shared/billing/currencies";
 import { allowedCurrencies, cardRequired, getCountry } from "@intellia360/shared/billing/countries";
-import { toStudentGrade, type StudentGradeId } from "@intellia360/shared/content/grades";
 import type {
   BillingOverview,
   CheckoutRequest,
@@ -101,42 +100,6 @@ async function validateLearners(deps: BillingDeps, payer: Payer, learnerIds: str
     if (!names.has(id)) throw new BillingError("You can only buy for yourself and children linked to your account.", 403);
   }
   return { ids, names };
-}
-
-/**
- * The grade for each learner in a purchase. A buyer names the grade every
- * learner studies in; a request without `grades` (a page from before the
- * question was asked) leaves the profiles as they are.
- */
-function readGrades(
-  grades: Record<string, string> | undefined,
-  ids: string[],
-  names: Map<string, string>
-): Map<string, StudentGradeId> | null {
-  if (grades === undefined) return null;
-  const chosen = new Map<string, StudentGradeId>();
-  for (const id of ids) {
-    const grade = toStudentGrade(grades[id]);
-    if (!grade) throw new BillingError(`Choose the grade ${names.get(id) ?? "each learner"} is in.`);
-    chosen.set(id, grade);
-  }
-  return chosen;
-}
-
-/**
- * Save the grades chosen at checkout to the learners' profiles: the grade every
- * student screen follows, the one the Profile page and administrators change.
- * An account made before profiles were created at sign-up gets one now.
- */
-async function saveGrades(deps: BillingDeps, grades: Map<string, StudentGradeId> | null) {
-  if (!grades) return;
-  for (const [userId, grade] of grades) {
-    await deps.db.studentProfile.upsert({
-      where: { userId },
-      create: { userId, grade, xpPoints: 0, learningGems: 0, streakDays: 1, lastActiveDate: deps.now() },
-      update: { grade },
-    });
-  }
 }
 
 /** Refuse a second auto-renewing purchase of the same product for any learner already on one. */
@@ -255,7 +218,6 @@ export async function startCheckout(deps: BillingDeps, payer: Payer, req: Checko
   const currency = req.currency.toUpperCase();
 
   const { ids, names } = await validateLearners(deps, payer, req.learnerIds);
-  const grades = readGrades(req.grades, ids, names);
   const { price, amountMinor, rows, settings } = await priceFor(
     deps,
     { product: req.product, tier: req.tier, interval: req.interval, currency },
@@ -336,7 +298,6 @@ export async function startCheckout(deps: BillingDeps, payer: Payer, req: Checko
       const record = await deps.db.membershipSubscription.create({
         data: { ...base, gatewayId: sub.id, razorpayPlanId: planId },
       });
-      await saveGrades(deps, grades);
       return { ...session, recordId: record.id, kind: "subscription", subscriptionId: sub.id };
     }
 
@@ -347,7 +308,6 @@ export async function startCheckout(deps: BillingDeps, payer: Payer, req: Checko
       notes,
     });
     const record = await deps.db.membershipSubscription.create({ data: { ...base, gatewayId: order.id } });
-    await saveGrades(deps, grades);
     return { ...session, recordId: record.id, kind: "order", orderId: order.id };
   } catch (err) {
     if (err instanceof RazorpayError) {

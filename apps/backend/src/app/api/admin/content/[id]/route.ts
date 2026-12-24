@@ -10,6 +10,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { diffFields, recordAudit } from "@/lib/audit";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 

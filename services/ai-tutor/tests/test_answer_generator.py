@@ -32,8 +32,8 @@ from app.schemas.llm import (
 @pytest.mark.parametrize(
     ("question", "expected"),
     [
-        ("34 times 6", "34 × 6 = 204."),
-        ("96 ÷ 4", "96 ÷ 4 = 24."),
+        ("34 times 6", "34 \u00d7 6 = 204."),
+        ("96 \u00f7 4", "96 \u00f7 4 = 24."),
         ("245 + 378", "245 + 378 = 623."),
     ],
 )

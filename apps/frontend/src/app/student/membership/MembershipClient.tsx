@@ -6,8 +6,7 @@
  *  • What each learner on the account has (membership level, IntelliaPlay).
  *  • Their plans: renewal dates, cancel, change at the next renewal.
  *  • Buy: membership or IntelliaPlay, monthly/annual, auto-renew/pay once,
- *    for themselves and linked children, in their country's currency. The
- *    buyer names each learner's grade, which is saved to their profile.
+ *    for themselves and linked children, in their country's currency.
  *  • Family: link a child with the child's code, or get a code for a parent.
  *  • Payment history.
  */
@@ -27,7 +26,6 @@ import {
   type PlanTier,
 } from "@intellia360/shared/billing/plans";
 import { currencyExponent, formatMoney } from "@intellia360/shared/billing/currencies";
-import { isStudentGrade, STUDENT_GRADE_OPTIONS } from "@intellia360/shared/content/grades";
 import type {
   BillingOverview,
   BillingSubscriptionView,
@@ -35,8 +33,6 @@ import type {
 } from "@intellia360/shared/types/api/billing";
 import RegionPicker from "@/components/billing/RegionPicker";
 import { useCatalog } from "@/components/billing/useCatalog";
-import { useStudent } from "@/context/StudentContext";
-import { apiFetch } from "@/lib/api";
 import {
   CheckoutDismissed,
   cancelSubscription,
@@ -49,6 +45,7 @@ import {
   planTotal,
   unlinkFamilyMember,
   useMembership,
+  loadRegion,
   verifyCheckout,
   viewerLocale,
 } from "@/lib/billing";
@@ -125,8 +122,7 @@ function useInitialChoice() {
 export default function MembershipClient() {
   const initial = useInitialChoice();
   const { access: myAccess, refresh: refreshAccess } = useMembership();
-  const { applyProfile } = useStudent();
-  const { catalog, error: catalogError, setCountry, suggestCountry, setCurrency } = useCatalog();
+  const { catalog, error: catalogError, setCountry, setCurrency } = useCatalog();
   const plans = catalog?.plans ?? [];
 
   const [overview, setOverview] = useState<BillingOverview | null>(null);
@@ -148,9 +144,6 @@ export default function MembershipClient() {
   // server sets the real one when the trial starts).
   const [openedAt] = useState(() => Date.now());
   const [selected, setSelected] = useState<string[] | null>(null);
-  // The grade each learner is in, by learner id: asked at every purchase and
-  // saved to the learner's profile when checkout starts.
-  const [grades, setGrades] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const buyRef = useRef<HTMLElement>(null);
 
@@ -163,11 +156,9 @@ export default function MembershipClient() {
     }
     setLoadError("");
     setOverview(res.data);
-    // The country last paid from, unless the buyer has picked one; they can
-    // always switch it in the picker.
-    if (res.data.profile) suggestCountry(res.data.profile.country);
+    if (res.data.profile && !loadRegion()) setCountry(res.data.profile.country);
     return res.data;
-  }, [suggestCountry]);
+  }, [setCountry]);
 
   const reload = useCallback(() => fetchBillingOverview().then(applyOverview), [applyOverview]);
 
@@ -202,8 +193,6 @@ export default function MembershipClient() {
   };
 
   const seats = learnerIds.length;
-  const chosenLearners = learners.filter((l) => learnerIds.includes(l.id));
-  const gradesChosen = learnerIds.every((id) => isStudentGrade(grades[id]));
   const total = catalog && seats > 0 ? planTotal(catalog, tier, interval, seats) : null;
   const base = catalog?.prices.find((p) => p.tier === tier && p.interval === interval)?.amountMinor ?? null;
   const extra =
@@ -225,7 +214,6 @@ export default function MembershipClient() {
     !!catalog?.currency &&
     seats > 0 &&
     seats <= (catalog?.maxSeats ?? 4) &&
-    gradesChosen &&
     total !== null &&
     !busy;
 
@@ -253,16 +241,12 @@ export default function MembershipClient() {
       country: catalog.country,
       currency: catalog.currency,
       trial: trialOn,
-      grades: Object.fromEntries(learnerIds.map((id) => [id, grades[id]])),
     });
     if (!session.ok || !session.data) {
       setNotice({ kind: "error", text: session.message });
       setBusy(false);
       return;
     }
-    // The grades are saved now. A buyer who bought for themselves sees their
-    // lessons switch to the grade they chose.
-    if (self && learnerIds.includes(self.id)) void refreshOwnProfile(applyProfile);
 
     let result;
     try {
@@ -468,50 +452,6 @@ export default function MembershipClient() {
           )}
         </div>
 
-        {chosenLearners.length > 0 && (
-          <div className={styles.field}>
-            <span className={styles.label}>
-              {chosenLearners.length === 1 && chosenLearners[0].self
-                ? "Which grade are you in?"
-                : chosenLearners.length === 1
-                  ? `Which grade is ${chosenLearners[0].name} in?`
-                  : "Which grade is each learner in?"}
-            </span>
-            <div className={styles.gradeList}>
-              {chosenLearners.map((l) => (
-                <label key={l.id} className={styles.gradeRow}>
-                  {chosenLearners.length > 1 && (
-                    <span className={styles.gradeName}>
-                      {l.name}
-                      {l.self ? " (you)" : ""}
-                    </span>
-                  )}
-                  <select
-                    className={styles.select}
-                    value={grades[l.id] ?? ""}
-                    onChange={(e) => setGrades((g) => ({ ...g, [l.id]: e.target.value }))}
-                    disabled={busy}
-                    aria-label={`Grade for ${l.name}`}
-                    required
-                  >
-                    <option value="" disabled>
-                      Choose a grade
-                    </option>
-                    {STUDENT_GRADE_OPTIONS.map((g) => (
-                      <option key={g.value} value={g.value}>
-                        {g.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-            </div>
-            <p className={styles.hint}>
-              Lessons, quizzes and the leaderboard follow this grade. It can be changed later on the Profile page.
-            </p>
-          </div>
-        )}
-
         <div className={styles.field}>
           <span className={styles.label}>Where are you paying from?</span>
           <RegionPicker
@@ -576,13 +516,6 @@ export default function MembershipClient() {
             {busy ? "Please wait…" : trialOn ? "Start free trial" : "Pay securely"}
           </button>
         </div>
-        {seats > 0 && !gradesChosen && (
-          <p className={styles.errorText}>
-            {chosenLearners.length === 1 && chosenLearners[0].self
-              ? "Choose your grade to continue."
-              : "Choose the grade for each learner to continue."}
-          </p>
-        )}
         {overview && overview.billingEnabled && !overview.gatewayConfigured && (
           <p className={styles.errorText}>Payments are being set up. Please check back soon.</p>
         )}
@@ -632,17 +565,6 @@ export default function MembershipClient() {
       )}
     </div>
   );
-}
-
-/** Load the signed-in student's profile again so a new grade reaches every screen. */
-async function refreshOwnProfile(apply: ReturnType<typeof useStudent>["applyProfile"]) {
-  try {
-    const res = await apiFetch("/api/student/me", { cache: "no-store" });
-    const json = res.ok ? await res.json() : null;
-    if (json?.success && json.data) apply(json.data);
-  } catch {
-    // The next visit to the tab loads it (StudentContext looks again on focus).
-  }
 }
 
 // ─── One plan ────────────────────────────────────────────────────────────────

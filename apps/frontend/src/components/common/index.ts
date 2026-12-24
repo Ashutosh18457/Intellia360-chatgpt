@@ -1,5 +1,5 @@
 export { default as Logo } from "./Logo";
-export { default as GradeDisplay } from "./GradeDisplay";
+export { default as GradeSelector } from "./GradeSelector";
 export { default as LevelProgress } from "./LevelProgress";
 export { default as StreakBadge } from "./StreakBadge";
 export { default as XPBadge } from "./XPBadge";

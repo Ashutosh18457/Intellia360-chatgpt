@@ -10,6 +10,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireStudentSession } from "@/lib/student/require-student-session";
 import { requireMembership } from "@/lib/billing/guards";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { UnsafePathError } from "@/lib/content/curriculum-store";
 import {
   resolveLessonResources,

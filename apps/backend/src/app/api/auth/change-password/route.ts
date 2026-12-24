@@ -3,6 +3,7 @@ import { ChangePasswordSchema } from "@/lib/auth/validation";
 import { hashPassword, verifyPassword } from "@/lib/auth/hash";
 import { getSession } from "@/lib/auth/session";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
 export async function POST(request: NextRequest) {

@@ -6,6 +6,7 @@
 import { NextRequest } from "next/server";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { adminSubscriptions } from "@/lib/billing/admin";
 import { billingErrorResponse, ok } from "@/lib/billing/http";
 
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest) {
   try {
     return ok(
       await adminSubscriptions(
-        db,
+        billingDb,
         {
           status: status && STATUSES.has(status) ? status : null,
           product: product === "MEMBERSHIP" || product === "INTELLIAPLAY" ? product : null,

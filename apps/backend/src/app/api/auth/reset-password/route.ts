@@ -3,6 +3,7 @@ import { ResetPasswordSchema } from "@/lib/auth/validation";
 import { hashPassword } from "@/lib/auth/hash";
 import { hashToken } from "@/lib/auth/token";
 import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import type { AuthResponse } from "@intellia360/shared/types/auth";
 
 export async function POST(request: NextRequest) {

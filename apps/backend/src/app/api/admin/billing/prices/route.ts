@@ -22,7 +22,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
-import { db } from "@/lib/db";
+import { billingDb } from "@/lib/billing/deps";
 import { adminPriceBook } from "@/lib/billing/admin";
 import { applyPriceChanges, retireCurrency, setFamilyDiscount, setSalesSwitch, setTrialDays } from "@/lib/billing/catalog";
 import { billingErrorResponse, ok, readJson, validationError } from "@/lib/billing/http";
@@ -51,7 +51,7 @@ export async function GET() {
   const { errorResponse } = await requireAdminSession();
   if (errorResponse) return errorResponse;
   try {
-    return ok(await adminPriceBook(db));
+    return ok(await adminPriceBook(billingDb));
   } catch (err) {
     return billingErrorResponse(err, "admin/billing/prices");
   }
@@ -66,19 +66,19 @@ export async function PUT(request: NextRequest) {
   const { changes = [], removeCurrencies = [], familyDiscountPercent, trialDays, salesEnabled } = parsed.data;
 
   try {
-    const before = await adminPriceBook(db);
+    const before = await adminPriceBook(billingDb);
     const now = new Date();
-    const changed = await applyPriceChanges(db, changes, session.email, now);
+    const changed = await applyPriceChanges(billingDb, changes, session.email, now);
     let removed = 0;
-    for (const currency of removeCurrencies) removed += await retireCurrency(db, currency, now);
+    for (const currency of removeCurrencies) removed += await retireCurrency(billingDb, currency, now);
     if (familyDiscountPercent !== undefined && familyDiscountPercent !== before.familyDiscountPercent) {
-      await setFamilyDiscount(db, familyDiscountPercent, session.email);
+      await setFamilyDiscount(billingDb, familyDiscountPercent, session.email);
     }
     const trialChanged = trialDays !== undefined && trialDays !== before.trialDays;
-    if (trialChanged) await setTrialDays(db, trialDays, session.email);
+    if (trialChanged) await setTrialDays(billingDb, trialDays, session.email);
     const salesChanged = salesEnabled !== undefined && salesEnabled !== before.salesSwitch;
-    if (salesChanged) await setSalesSwitch(db, salesEnabled, session.email);
-    const after = await adminPriceBook(db);
+    if (salesChanged) await setSalesSwitch(billingDb, salesEnabled, session.email);
+    const after = await adminPriceBook(billingDb);
 
     await recordAudit({
       actor: { userId: session.userId, email: session.email, role: session.role },
