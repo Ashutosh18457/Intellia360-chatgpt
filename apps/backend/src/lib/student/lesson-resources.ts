@@ -323,7 +323,7 @@ export async function resolveLessonResources(
   const fileName = `${(title ?? lessonId).replace(/["\\\r\n]/g, "")}.pdf`;
   const registryNote = ids
     .map((id) => EDUNOTES_REGISTRY[grade]?.[id])
-    .find((note) => note?.fileId);
+    .find((note) => Boolean(note?.fileId || note?.localFile));
 
   const eduNotes =
     notesModule?.enabled === false
@@ -331,7 +331,13 @@ export async function resolveLessonResources(
       : eduNotesFromUrl(editorUrl(notesModule), fileName, origin) ??
         eduNotesFromUrl(cards.edunotes, fileName, origin) ??
         (registryNote
-          ? { fileName: registryNote.fileName, fileId: registryNote.fileId, url: null }
+          ? registryNote.fileId
+            ? { fileName: registryNote.fileName, fileId: registryNote.fileId, url: null }
+            : {
+                fileName: registryNote.fileName,
+                fileId: null,
+                url: `/api/student/edunotes/content?lessonId=${encodeURIComponent(lessonId)}&grade=${encodeURIComponent(grade)}`,
+              }
           : null);
 
   /* ── Test ─────────────────────────────────────────────────────────────── */

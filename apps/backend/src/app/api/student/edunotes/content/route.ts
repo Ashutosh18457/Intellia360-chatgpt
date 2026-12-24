@@ -1,5 +1,8 @@
+import fs from "fs";
+import { Readable } from "stream";
 import { NextRequest, NextResponse } from "next/server";
 import { UnsafePathError } from "@/lib/content/curriculum-store";
+import { resolveLocalEduNotePath } from "@/lib/student/edunotes";
 import { resolveLessonResources } from "@/lib/student/lesson-resources";
 
 /**
@@ -58,6 +61,21 @@ export async function GET(request: NextRequest) {
         },
         { status: 404 }
       );
+    }
+
+    if (!edunote.fileId) {
+      const local = resolveLocalEduNotePath(grade, lessonId);
+      if (local) {
+        const stat = fs.statSync(local.filePath);
+        const stream = Readable.toWeb(fs.createReadStream(local.filePath)) as ReadableStream;
+        const headers = new Headers({
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `inline; filename="${local.fileName}"`,
+          "Content-Length": String(stat.size),
+          "Cache-Control": "private, max-age=300",
+        });
+        return new NextResponse(stream, { status: 200, headers });
+      }
     }
 
     const sourceUrl = edunote.fileId

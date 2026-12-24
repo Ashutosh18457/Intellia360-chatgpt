@@ -665,7 +665,41 @@ export default function StickyBottomContainer() {
                               : "user-bubble"
                             }`}
                         >
-                          {msg.text}
+                          {msg.text.split(/(```[\s\S]*?```)/g).map((block, bIdx) => {
+                            if (block.startsWith("```") && block.endsWith("```") && block.length >= 6) {
+                              const inner = block.replace(/^```[^\n]*\n?/, "").replace(/\n?```$/, "");
+                              return (
+                                <pre
+                                  key={bIdx}
+                                  style={{
+                                    margin: "8px 0",
+                                    padding: "10px 12px",
+                                    borderRadius: "10px",
+                                    background: "rgba(15, 23, 42, 0.06)",
+                                    border: "1px solid rgba(15, 23, 42, 0.12)",
+                                    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+                                    fontSize: "12px",
+                                    lineHeight: 1.4,
+                                    overflowX: "auto",
+                                    whiteSpace: "pre",
+                                  }}
+                                >
+                                  {inner}
+                                </pre>
+                              );
+                            }
+                            return (
+                              <span key={bIdx}>
+                                {block.split(/(\*\*[^*]+\*\*)/g).map((part, idx) =>
+                                  part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
+                                    <strong key={idx}>{part.slice(2, -2)}</strong>
+                                  ) : (
+                                    <span key={idx}>{part}</span>
+                                  )
+                                )}
+                              </span>
+                            );
+                          })}
                           {msg.upgrade && (
                             <>
                               {" "}
