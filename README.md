@@ -125,19 +125,29 @@ Never commit real values. `.gitignore` excludes every `.env*` file except the
 
 ---
 
-## Local MongoDB with Docker
+## Run the project with Docker
 
-A `docker-compose.yml` is included. Start a local MongoDB 7 container with:
+Docker Compose starts MongoDB, the API, the frontend, and the Python AI Tutor
+service in development mode. Before starting for the first time, copy
+`services/ai-tutor/.env.example` to `services/ai-tutor/.env`, set
+`GEMINI_API_KEY`, and set `AI_SERVICE_SHARED_SECRET` to the same value used by
+the backend. From the repository root, run:
 
 ```bash
-docker compose up -d
+docker compose up
 ```
 
-Then set:
+Open **http://localhost:3000** for the app. The API is available at
+**http://localhost:4000** and the AI Tutor health endpoint at
+**http://localhost:8000/health/ready**. Compose installs the npm workspaces and
+Python service dependencies on first start. MongoDB and tutor data persist
+across restarts. Stop the services with `Ctrl+C` or `docker compose down`.
 
-```
-DATABASE_URL="mongodb://root:example@localhost:27017/intellia360?authSource=admin"
-```
+This local setup uses a single-node MongoDB replica set without authentication;
+MongoDB is published only on localhost. The app also uses a placeholder JWT
+secret. These defaults are for local development only. Configure real email,
+Google sign-in, or payment credentials in the `app` service environment if you
+need those integrations. Do not use these local defaults for deployment.
 
 ---
 

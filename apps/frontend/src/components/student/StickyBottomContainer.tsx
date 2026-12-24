@@ -3,12 +3,18 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { Maximize2, Minimize2, RotateCcw } from "lucide-react";
 import { useStudentContext } from "@/context/StudentContext";
+import type { AiTutorApplicationStatus, AiTutorCitation } from "@intellia360/shared/types/api/aiTutor";
 import { apiFetch } from "@/lib/api";
+import "./StickyBottomContainer.css";
 
 interface ChatMessage {
   sender: "bot" | "user";
   text: string;
+  /** Curriculum citations retained internally without rendering visible labels. */
+  citations?: AiTutorCitation[];
+  status?: AiTutorApplicationStatus;
   /** The daily question limit was reached: offer the membership page. */
   upgrade?: boolean;
 }
@@ -21,6 +27,12 @@ interface AITutorResponse {
   grade?: string;
   lessonId?: string;
   topic?: string;
+  status?: AiTutorApplicationStatus;
+  citations?: AiTutorCitation[];
+}
+
+function createConversationId(): string {
+  return `conv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export default function StickyBottomContainer() {
@@ -28,8 +40,11 @@ export default function StickyBottomContainer() {
   const searchParams = useSearchParams();
 
   const [isOpen, setIsOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [inputQuery, setInputQuery] = useState("");
   const [isTyping, setIsTyping] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
+  const [conversationId, setConversationId] = useState<string>(() => createConversationId());
 
   const lessonTitle =
     activeLessonData?.title || "Your Current Lesson";
@@ -49,27 +64,37 @@ export default function StickyBottomContainer() {
   // student's stored grade.
   const grade = gradeReady ? currentGrade : undefined;
 
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      sender: "bot",
-      text: `Hey there! 👋 I'm your Intellia AI Tutor. Ask me anything about ${lessonTitle}! 🚀`,
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [lockedWelcomeText, setLockedWelcomeText] = useState<string | null>(null);
 
   const popupRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const conversationEpochRef = useRef(0);
+  const previousGradeRef = useRef<string | null>(null);
+
+  const greetingText =
+    lockedWelcomeText ??
+    `Hey there! 👋 I'm your Intellia AI Tutor. Ask me anything about ${lessonTitle}! 🚀`;
+  const displayedMessages: ChatMessage[] = [
+    { sender: "bot", text: greetingText },
+    ...messages,
+  ];
 
   /* -------------------------------
-     Reset when lesson changes
+     Clear local conversation when verified grade switches
   -------------------------------- */
   useEffect(() => {
-    setMessages([
-      {
-        sender: "bot",
-        text: `Hey there! 👋 I'm your Intellia AI Tutor. Ask me anything about ${lessonTitle}! 🚀`,
-      },
-    ]);
-  }, [lessonTitle]);
+    if (!gradeReady) return;
+    if (previousGradeRef.current !== null && previousGradeRef.current !== currentGrade) {
+      conversationEpochRef.current += 1;
+      setConversationId(createConversationId());
+      setMessages([]);
+      setLockedWelcomeText(null);
+      setIsTyping(false);
+    }
+    previousGradeRef.current = currentGrade;
+  }, [currentGrade, gradeReady]);
 
   /* -------------------------------
      Auto scroll
@@ -79,12 +104,25 @@ export default function StickyBottomContainer() {
       behavior: "smooth",
       block: "nearest",
     });
-  }, [messages, isTyping]);
+  }, [messages, isTyping, isFullscreen, isOpen]);
 
   /* -------------------------------
-     Outside click
+     Focus input on open / mode toggle
   -------------------------------- */
   useEffect(() => {
+    if (!isOpen) return;
+    const timer = window.setTimeout(() => {
+      inputRef.current?.focus({ preventScroll: true });
+    }, 30);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, isFullscreen]);
+
+  /* -------------------------------
+     Outside click (compact mode only)
+  -------------------------------- */
+  useEffect(() => {
+    if (!isOpen || isFullscreen) return;
+
     const handleClickOutside = (event: MouseEvent) => {
       if (!popupRef.current) return;
 
@@ -101,14 +139,58 @@ export default function StickyBottomContainer() {
       }
     };
 
-    if (isOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-    }
-
+    document.addEventListener("mousedown", handleClickOutside);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
-  }, [isOpen]);
+  }, [isOpen, isFullscreen]);
+
+  /* -------------------------------
+     Escape key exits full-screen or closes compact
+  -------------------------------- */
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (isFullscreen) {
+        setIsFullscreen(false);
+      } else {
+        setIsOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [isOpen, isFullscreen]);
+
+  /* -------------------------------
+     NEW CONVERSATION / SERVER RESET
+  -------------------------------- */
+  const handleResetConversation = async () => {
+    if (isTyping || isResetting) return;
+    const prevConversationId = conversationId;
+    conversationEpochRef.current += 1;
+    setIsResetting(true);
+    setConversationId(createConversationId());
+    setMessages([]);
+    setLockedWelcomeText(null);
+
+    try {
+      await apiFetch("/api/student/ai-tutor/reset", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ conversationId: prevConversationId }),
+      });
+    } catch (error) {
+      console.error("AI Tutor reset error:", error);
+    } finally {
+      setIsResetting(false);
+      inputRef.current?.focus({ preventScroll: true });
+    }
+  };
 
   /* -------------------------------
      REAL AI SEND
@@ -116,15 +198,19 @@ export default function StickyBottomContainer() {
   const handleSend = async (textToSend?: string) => {
     const text = (textToSend ?? inputQuery).trim();
 
-    if (!text || isTyping) return;
+    if (!text || isTyping || isResetting) return;
 
-    const previousMessages = messages.slice(-10);
+    const requestEpoch = conversationEpochRef.current;
+    const activeConvId = conversationId;
 
     const userMessage: ChatMessage = {
       sender: "user",
       text,
     };
 
+    if (lockedWelcomeText === null) {
+      setLockedWelcomeText(greetingText);
+    }
     setMessages((prev) => [...prev, userMessage]);
     setInputQuery("");
     setIsTyping(true);
@@ -138,14 +224,19 @@ export default function StickyBottomContainer() {
         body: JSON.stringify({
           message: text,
           grade,
+          conversationId: activeConvId,
           lessonId,
           lessonTitle,
           topic,
-          conversationHistory: previousMessages,
         }),
       });
 
       const data: AITutorResponse = await response.json();
+
+      // Ignore stale responses if the student reset or switched grades mid-flight.
+      if (conversationEpochRef.current !== requestEpoch) {
+        return;
+      }
 
       if (!response.ok || !data.answer) {
         throw new Error("AI Tutor response unavailable");
@@ -156,10 +247,15 @@ export default function StickyBottomContainer() {
         {
           sender: "bot",
           text: data.answer as string,
+          citations: data.citations ?? [],
+          status: data.status,
           upgrade: data.requiresPurchase === true && data.accessAllowed === false,
         },
       ]);
     } catch (error) {
+      if (conversationEpochRef.current !== requestEpoch) {
+        return;
+      }
       console.error("AI Tutor error:", error);
 
       setMessages((prev) => [
@@ -171,7 +267,9 @@ export default function StickyBottomContainer() {
         },
       ]);
     } finally {
-      setIsTyping(false);
+      if (conversationEpochRef.current === requestEpoch) {
+        setIsTyping(false);
+      }
     }
   };
 
@@ -193,7 +291,12 @@ export default function StickyBottomContainer() {
       {isOpen && (
         <div
           ref={popupRef}
-          className="ai-tutor-popup gamified-ai-popup"
+          className={`ai-tutor-popup gamified-ai-popup${
+            isFullscreen ? " ai-tutor-fullscreen" : ""
+          }`}
+          role="dialog"
+          aria-modal={isFullscreen}
+          aria-label="Intellia AI Tutor"
         >
 
           {/* =================================================
@@ -228,14 +331,43 @@ export default function StickyBottomContainer() {
                 </p>
               </div>
 
-              {/* Close */}
-              <button
-                className="ai-close-button"
-                onClick={() => setIsOpen(false)}
-                aria-label="Close AI Tutor"
-              >
-                ×
-              </button>
+              {/* Header actions: New conversation + Expand/Restore + Close */}
+              <div className="ai-header-actions">
+                <button
+                  type="button"
+                  className="ai-reset-button"
+                  onClick={() => void handleResetConversation()}
+                  disabled={isTyping || isResetting}
+                  title="New conversation"
+                  aria-label="New conversation"
+                >
+                  <RotateCcw size={15} aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
+                  className="ai-fullscreen-button"
+                  onClick={() => setIsFullscreen((prev) => !prev)}
+                  title={isFullscreen ? "Restore compact window" : "Expand to full screen"}
+                  aria-label={isFullscreen ? "Restore compact window" : "Expand to full screen"}
+                >
+                  {isFullscreen ? (
+                    <Minimize2 size={17} aria-hidden="true" />
+                  ) : (
+                    <Maximize2 size={17} aria-hidden="true" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  className="ai-close-button"
+                  onClick={() => setIsOpen(false)}
+                  title="Close AI Tutor"
+                  aria-label="Close AI Tutor"
+                >
+                  ×
+                </button>
+              </div>
             </div>
 
             {/* Stats */}
@@ -266,33 +398,6 @@ export default function StickyBottomContainer() {
               </div>
 
             </div>
-
-            {/* Current lesson */}
-            <div className="ai-current-lesson">
-
-              <div className="lesson-icon">
-                📚
-              </div>
-
-              <div className="lesson-info">
-                <span>Currently learning</span>
-
-                <strong title={lessonTitle}>
-                  {lessonTitle}
-                </strong>
-
-                {topic && (
-                  <small>
-                    Topic: {topic}
-                  </small>
-                )}
-              </div>
-
-              <div className="lesson-progress">
-                <div />
-              </div>
-
-            </div>
           </header>
 
 
@@ -309,7 +414,7 @@ export default function StickyBottomContainer() {
 
             <div className="ai-messages">
 
-              {messages.map((msg, idx) => (
+              {displayedMessages.map((msg, idx) => (
                 <div
                   key={`${msg.sender}-${idx}`}
                   className={`ai-message-row ${msg.sender}`}
@@ -407,6 +512,7 @@ export default function StickyBottomContainer() {
               </span>
 
               <input
+                ref={inputRef}
                 type="text"
                 value={inputQuery}
                 onChange={(e) =>
@@ -422,6 +528,7 @@ export default function StickyBottomContainer() {
               />
 
               <button
+                type="button"
                 className="ai-send-button"
                 onClick={() => handleSend()}
                 disabled={
@@ -451,33 +558,37 @@ export default function StickyBottomContainer() {
       {/* =====================================================
           FLOATING BUTTON
       ====================================================== */}
-      <button
-        id="ai-tutor-floating-btn"
-        className="ai-tutor-toggle-btn gamified-ai-toggle"
-        onClick={() => setIsOpen((prev) => !prev)}
-        title="Open Intellia AI Tutor"
-        aria-label="Open Intellia AI Tutor"
-      >
+      {(!isOpen || !isFullscreen) && (
+        <button
+          id="ai-tutor-floating-btn"
+          type="button"
+          className="ai-tutor-toggle-btn gamified-ai-toggle"
+          onClick={() => setIsOpen((prev) => !prev)}
+          title="Open Intellia AI Tutor"
+          aria-label="Open Intellia AI Tutor"
+        >
 
-        <span className="toggle-robot">
-          🤖
-        </span>
+          <span className="toggle-robot">
+            🤖
+          </span>
 
-        <span className="toggle-glow" />
+          <span className="toggle-glow" />
 
-        <span className="notification-badge">
-          1
-        </span>
+          <span className="notification-badge">
+            1
+          </span>
 
-        <span className="ai-tutor-toggle-label">
-          Chat with Intellia AI Tutor
-        </span>
+          <span className="ai-tutor-toggle-label">
+            Chat with Intellia AI Tutor
+          </span>
 
-      </button>
+        </button>
+      )}
 
     </div>
   );
 }
+
 
 
 /* =========================================================

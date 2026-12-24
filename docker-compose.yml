@@ -1,25 +1,90 @@
-# docker-compose.yml — local MongoDB for development
-#
-# The app uses Prisma 6 with a MongoDB datasource. Spin this up if you do not
-# have a local or Atlas MongoDB instance available, then set DATABASE_URL in
-# .env.local as shown below.
-#
-# DATABASE_URL="mongodb://root:example@localhost:27017/intellia360?authSource=admin"
-
-version: "3.8"
-
 services:
   mongo:
     image: mongo:7
     restart: unless-stopped
-    environment:
-      MONGO_INITDB_ROOT_USERNAME: root
-      MONGO_INITDB_ROOT_PASSWORD: example
-      MONGO_INITDB_DATABASE: intellia360
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     volumes:
       - intellia360_mongodata:/data/db
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --eval "try { if (rs.status().myState === 1) quit(0); }
+          catch (_) {} try { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}); }
+          catch (_) {} quit(1);"
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  ai-tutor:
+    build:
+      context: ./services/ai-tutor
+      dockerfile: Dockerfile
+    image: intellia360-ai-tutor:local
+    restart: unless-stopped
+    env_file:
+      - ./services/ai-tutor/.env
+    environment:
+      APP_HOST: 0.0.0.0
+      APP_PORT: "8000"
+      QDRANT_LOCAL_PATH: /app/data/qdrant
+      DOCUMENT_REGISTRY_PATH: /app/data/registry/documents.db
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./services/ai-tutor/data:/app/data
+      - ./services/ai-tutor/app:/app/app
+      - ./services/ai-tutor/prompts:/app/prompts
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    image: intellia360-dev:local
+    working_dir: /app
+    init: true
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+      ai-tutor:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: mongodb://mongo:27017/intellia360?replicaSet=rs0
+      AUTH_JWT_SECRET: local-docker-development-secret-change-before-deployment-0123456789
+      AUTH_JWT_EXPIRES_IN: 7d
+      CORS_ORIGIN: http://localhost:3000
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      FRONTEND_URL: http://localhost:3000
+      AI_TUTOR_SERVICE_URL: http://ai-tutor:8000
+      WATCHPACK_POLLING: "true"
+    ports:
+      - "3000:3000"
+      - "4000:4000"
+    volumes:
+      - .:/app
+      - intellia360_node_modules:/app/node_modules
+      - intellia360_npm_cache:/root/.npm
+      - intellia360_backend_next:/app/apps/backend/.next
+      - intellia360_frontend_next:/app/apps/frontend/.next
+    command: sh -c "if [ ! -x node_modules/.bin/next ]; then npm ci; fi && npm run dev"
 
 volumes:
   intellia360_mongodata:
+  intellia360_node_modules:
+  intellia360_npm_cache:
+  intellia360_backend_next:
+  intellia360_frontend_next:
