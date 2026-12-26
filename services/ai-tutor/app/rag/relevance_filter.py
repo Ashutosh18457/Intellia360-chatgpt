@@ -17,6 +17,35 @@ def _token_signature(text: str) -> set[str]:
     return {tok.lower() for tok in _MATH_TOKEN_RE.findall(text)}
 
 
+_RERANK_STOPWORDS = frozenset({
+    "what", "when", "where", "which", "how", "why", "who", "whom", "whose",
+    "is", "are", "was", "were", "do", "does", "did", "can", "could", "will",
+    "would", "should", "the", "and", "for", "with", "from", "that", "this",
+    "explain", "define", "find", "calculate", "solve", "give", "show", "me",
+})
+
+
+def _query_terms(text: str) -> set[str]:
+    return {
+        tok.lower()
+        for tok in _MATH_TOKEN_RE.findall(text)
+        if len(tok) >= 2 and tok.lower() not in _RERANK_STOPWORDS
+    }
+
+
+def _hybrid_rerank_score(hit: VectorSearchHit, query_terms: set[str]) -> float:
+    base = float(hit.score)
+    if not query_terms:
+        return base
+    text_terms = _query_terms(hit.metadata.text)
+    meta_terms = _query_terms(
+        f"{hit.metadata.document_title} {hit.metadata.chapter} {hit.metadata.lesson} {hit.metadata.topic}"
+    )
+    text_overlap = len(query_terms & text_terms) / len(query_terms)
+    meta_overlap = len(query_terms & meta_terms) / len(query_terms)
+    return base + 0.08 * text_overlap + 0.06 * meta_overlap
+
+
 def _jaccard_similarity(tokens_a: set[str], tokens_b: set[str]) -> float:
     if not tokens_a or not tokens_b:
         return 0.0
@@ -85,14 +114,17 @@ class RelevanceFilter:
         *,
         min_score: float,
         top_k: int,
+        query_text: str | None = None,
     ) -> RelevanceFilterResult:
         total_candidates = len(hits)
+        q_terms = _query_terms(query_text) if query_text else set()
 
-        # Deterministic sort: score desc, document_id asc, page_number asc, chunk_index asc, chunk_id asc
+        # Deterministic sort: hybrid score (when query_text supplied) or semantic score desc,
+        # then document_id, page_number, chunk_index, chunk_id.
         ordered = sorted(
             hits,
             key=lambda h: (
-                -round(float(h.score), 8),
+                -round(_hybrid_rerank_score(h, q_terms) if float(h.score) >= min_score else float(h.score), 8),
                 h.metadata.document_id,
                 h.metadata.page_number,
                 h.metadata.chunk_index,

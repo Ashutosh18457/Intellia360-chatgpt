@@ -23,6 +23,7 @@ __all__ = [
     "GenerationResponse",
     "GenerationStatus",
     "GroundingCheckResult",
+    "TutorDiagram",
 ]
 
 GenerationStatus = Literal[
@@ -149,6 +150,17 @@ class GroundingCheckResult(BaseModel):
     warnings: list[str] = Field(default_factory=list)
 
 
+class TutorDiagram(BaseModel):
+    """Deterministic SVG mathematical diagram attached to an answer."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: str
+    title: str
+    svg: str
+    caption: str | None = None
+
+
 class GenerationResponse(BaseModel):
     """Complete application-controlled Phase 6 response separating trusted data from raw LLM internals."""
 
@@ -157,6 +169,7 @@ class GenerationResponse(BaseModel):
     verified_grade: int = Field(..., ge=1, le=12)
     answer: str = ""
     citations: list[SourceCitation] = Field(default_factory=list)
+    diagram: TutorDiagram | None = None
     retrieval_status: RetrievalStatus
     provider: LLMProviderName | None = None
     model: str | None = None

@@ -222,13 +222,16 @@ export async function POST(request: NextRequest) {
   // 5. Verified curriculum subject lookup (best-effort; never forwards PII or learner profile)
   // --------------------------------------------------
 
-  let verifiedSubject: "math" | undefined;
+  let verifiedSubject: string | undefined;
   try {
     const state = await loadLearnerState(session.userId);
     const context = buildTutorContext(state, lessonId);
     if (context.topic !== null) {
-      // Every lesson in Intellia360's verified curriculum graph maps to mathematics (`subject="math"`).
-      verifiedSubject = "math";
+      const topicSubject = (context.topic as { subject?: unknown }).subject;
+      verifiedSubject =
+        typeof topicSubject === "string" && /^[a-z][a-z0-9_-]{1,63}$/.test(topicSubject.trim())
+          ? topicSubject.trim()
+          : "math";
     }
   } catch (err) {
     console.error(
@@ -282,6 +285,7 @@ export async function POST(request: NextRequest) {
       lessonId,
       accessAllowed: true,
       citations: result.status === "success" ? result.citations : [],
+      diagram: result.status === "success" ? result.diagram ?? null : null,
       quota: { used: spent.used, limit: limits.aiTutorPerDay },
     };
     return NextResponse.json(response);

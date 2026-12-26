@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useStudentContext } from "@/context/StudentContext";
-import type { AiTutorApplicationStatus, AiTutorCitation } from "@intellia360/shared/types/api/aiTutor";
+import type { AiTutorApplicationStatus, AiTutorCitation, AiTutorDiagram } from "@intellia360/shared/types/api/aiTutor";
 import { apiFetch } from "@/lib/api";
 import "./StickyBottomContainer.css";
 
@@ -23,6 +23,7 @@ interface ChatMessage {
   text: string;
   /** Curriculum citations retained internally without rendering visible labels. */
   citations?: AiTutorCitation[];
+  diagram?: AiTutorDiagram | null;
   status?: AiTutorApplicationStatus;
   /** The daily question limit was reached: offer the membership page. */
   upgrade?: boolean;
@@ -48,6 +49,7 @@ interface AITutorResponse {
   topic?: string;
   status?: AiTutorApplicationStatus;
   citations?: AiTutorCitation[];
+  diagram?: AiTutorDiagram | null;
 }
 
 function createConversationId(): string {
@@ -356,6 +358,7 @@ export default function StickyBottomContainer() {
         sender: "bot",
         text: data.answer as string,
         citations: data.citations ?? [],
+        diagram: data.diagram ?? null,
         status: data.status,
         upgrade: data.requiresPurchase === true && data.accessAllowed === false,
       };
@@ -702,6 +705,41 @@ export default function StickyBottomContainer() {
                               </span>
                             );
                           })}
+                          {msg.diagram?.svg && (
+                            <div
+                              style={{
+                                marginTop: "10px",
+                                padding: "10px",
+                                borderRadius: "12px",
+                                background: "#ffffff",
+                                border: "1px solid rgba(15, 23, 42, 0.12)",
+                              }}
+                            >
+                              <div
+                                style={{
+                                  fontSize: "12px",
+                                  fontWeight: 700,
+                                  color: "#1e293b",
+                                  marginBottom: "6px",
+                                }}
+                              >
+                                {msg.diagram.title}
+                              </div>
+                              <div dangerouslySetInnerHTML={{ __html: msg.diagram.svg }} />
+                              {msg.diagram.caption && (
+                                <div
+                                  style={{
+                                    marginTop: "6px",
+                                    fontSize: "11px",
+                                    color: "#475569",
+                                    textAlign: "center",
+                                  }}
+                                >
+                                  {msg.diagram.caption}
+                                </div>
+                              )}
+                            </div>
+                          )}
                           {msg.upgrade && (
                             <>
                               {" "}

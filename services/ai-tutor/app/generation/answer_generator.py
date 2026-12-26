@@ -3,6 +3,7 @@
 
 import inspect
 import re
+import threading
 import time
 from typing import Any
 import uuid
@@ -10,6 +11,7 @@ import uuid
 from pydantic import ValidationError
 
 from app.config import Settings, get_settings
+from app.diagrams.svg_engine import render_diagram_for_question
 from app.generation.answer_validator import AnswerValidator
 from app.generation.grounding_validator import (
     GroundingValidator,
@@ -32,7 +34,7 @@ from app.rag.citation_builder import build_citations
 from app.rag.context_builder import ContextBuilder
 from app.rag.math_query_expansion import expand_arithmetic_retrieval_query
 from app.rag.retriever import GradeIsolatedRetriever, RetrievalValidationError
-from app.schemas.generation import BuiltPrompt, GenerationRequest, GenerationResponse
+from app.schemas.generation import BuiltPrompt, GenerationRequest, GenerationResponse, TutorDiagram
 from app.schemas.retrieval import RetrievalRequest, RetrievalResponse, RetrievedChunkRecord, SourceCitation
 from app.schemas.vectors import VectorRecordMetadata, VectorSearchHit
 
@@ -132,6 +134,9 @@ class CurriculumAnswerGenerator:
         self.context_builder = context_builder or ContextBuilder(settings=self.settings)
         self.answer_validator = answer_validator or AnswerValidator(settings=self.settings)
         self.grounding_validator = grounding_validator or GroundingValidator()
+        self._use_response_cache = retriever is None and llm_provider is None
+        self._response_cache: dict[tuple[int, str, str, str, str], tuple[float, GenerationResponse]] = {}
+        self._response_cache_lock = threading.Lock()
 
     def _get_llm_provider(self) -> LLMProvider:
         if self._llm_provider is not None:
@@ -303,6 +308,25 @@ class CurriculumAnswerGenerator:
                 )
 
         request_id = req.request_id or str(uuid.uuid4())
+        cache_key = (
+            req.verified_selected_grade,
+            (req.subject or "").lower(),
+            (req.lesson or "").lower(),
+            (req.topic or "").lower(),
+            " ".join(req.question.strip().lower().split()),
+        )
+        if self._use_response_cache and not req.conversation_history:
+            now = time.monotonic()
+            with self._response_cache_lock:
+                cached = self._response_cache.get(cache_key)
+                if cached is not None and (now - cached[0]) < 300.0:
+                    return cached[1].model_copy(
+                        update={
+                            "request_id": request_id,
+                            "total_latency_ms": round((time.perf_counter() - started) * 1000, 2),
+                        }
+                    )
+
         retrieval_req = RetrievalRequest(
             request_id=request_id,
             question=req.question,
@@ -755,12 +779,25 @@ class CurriculumAnswerGenerator:
                         error_code="SAFETY_REFUSAL",
                     )
 
-                return GenerationResponse(
+                diagram_spec = render_diagram_for_question(req.question, answer_val.normalized_answer)
+                diagram_payload = (
+                    TutorDiagram(
+                        kind=diagram_spec.kind,
+                        title=diagram_spec.title,
+                        svg=diagram_spec.svg,
+                        caption=diagram_spec.caption,
+                    )
+                    if diagram_spec is not None
+                    else None
+                )
+
+                final_response = GenerationResponse(
                     request_id=request_id,
                     status="success",
                     verified_grade=req.verified_selected_grade,
                     answer=answer_val.normalized_answer,
                     citations=resolved_citations,
+                    diagram=diagram_payload,
                     retrieval_status=retrieval.status,
                     provider=provider.provider_name,
                     model=provider.model_name,
@@ -776,6 +813,13 @@ class CurriculumAnswerGenerator:
                     corrective_attempts=corrective_attempts,
                     warnings=warnings,
                 )
+                if self._use_response_cache and not req.conversation_history:
+                    with self._response_cache_lock:
+                        if len(self._response_cache) >= 128:
+                            oldest = next(iter(self._response_cache))
+                            self._response_cache.pop(oldest, None)
+                        self._response_cache[cache_key] = (time.monotonic(), final_response)
+                return final_response
 
             # Validation or grounding check failed
             issues = answer_val.issues if not answer_val.valid else grounding_val.issues

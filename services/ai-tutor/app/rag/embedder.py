@@ -127,6 +127,8 @@ class GeminiEmbeddingProvider(EmbeddingProvider):
         self._client: Any | None = client
         self._clients_by_timeout_ms: dict[int, Any] = {}
         self._client_lock = threading.Lock()
+        self._query_cache: dict[tuple[str, int, str], tuple[float, list[float]]] = {}
+        self._query_cache_lock = threading.Lock()
 
     @property
     def provider_name(self) -> str:
@@ -467,15 +469,30 @@ class GeminiEmbeddingProvider(EmbeddingProvider):
         return results
 
     def embed_query(self, text: str, *, timeout_seconds: float | None = None) -> list[float]:
-        """Embed a single interactive student query without quota-window waits."""
+        """Embed a single interactive student query with safe TTL caching for live traffic."""
         validated = self._validate_text(text)
-        return self._call_with_retries(
+        cache_key = (self._model, self._dimension, validated)
+        now = time.monotonic()
+        if self._injected_client is None:
+            with self._query_cache_lock:
+                cached = self._query_cache.get(cache_key)
+                if cached is not None and (now - cached[0]) < 600.0:
+                    return list(cached[1])
+
+        vec = self._call_with_retries(
             contents=[validated],
             task_type="RETRIEVAL_QUERY",
             allow_quota_window_backoff=False,
             timeout_seconds=timeout_seconds,
             max_retries_override=1 if timeout_seconds is not None else None,
         )[0]
+        if self._injected_client is None:
+            with self._query_cache_lock:
+                if len(self._query_cache) >= 256:
+                    oldest_key = next(iter(self._query_cache))
+                    self._query_cache.pop(oldest_key, None)
+                self._query_cache[cache_key] = (time.monotonic(), list(vec))
+        return vec
 
 
 def create_embedding_provider(settings: Settings | None = None) -> EmbeddingProvider:

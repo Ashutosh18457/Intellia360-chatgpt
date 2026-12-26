@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import secrets
 
+from app.math.sympy_verifier import verify_question_with_sympy
 from app.schemas.generation import BuiltPrompt, GenerationRequest
 from app.schemas.retrieval import RetrievedChunkRecord, RetrievalResponse
 
@@ -25,6 +26,40 @@ _FORGED_CITATION_TAG_RE = re.compile(r"\[/?S\d+\]", re.IGNORECASE)
 def load_system_prompt() -> str:
     """Load the immutable versioned student tutor system prompt from disk."""
     return _PROMPT_PATH.read_text(encoding="utf-8").strip()
+
+
+def _detect_subject(question: str, explicit_subject: str | None) -> str:
+    """Resolve subject dynamically from explicit metadata or question content."""
+    if explicit_subject:
+        return explicit_subject.lower()
+    q = question.lower()
+    if any(k in q for k in ("photosynthesis", "cell", "atom", "force", "gravity", "ecosystem", "chemical", "biology", "physics", "acid", "base")):
+        return "science"
+    if any(k in q for k in ("grammar", "noun", "verb", "adjective", "tense", "synonym", "antonym", "sentence", "poem", "essay")):
+        return "english"
+    if any(k in q for k in ("history", "geography", "constitution", "parliament", "river", "climate", "freedom", "empire", "civilization")):
+        return "social_studies"
+    return "math"
+
+
+def _grade_guidance(grade: int) -> str:
+    if grade <= 3:
+        return "Grade 3 level: use very simple everyday words, short sentences, and concrete counting/visual examples."
+    if grade <= 5:
+        return "Grade 5 level: use clear school-friendly language, step-by-step worked examples, and simple real-world analogies."
+    if grade <= 8:
+        return "Grade 8 level: align with NCERT Class 8 clarity, show formulas, step-by-step working, and warn about common mistakes when relevant."
+    return f"Grade {grade} level: use clear, age-appropriate academic explanations aligned with the grade curriculum."
+
+
+def _subject_guidance(subject: str) -> str:
+    if subject == "science":
+        return "Science style: explain the concept clearly, give an everyday example, and include key terms."
+    if subject == "english":
+        return "English style: explain the grammar/vocabulary rule clearly and show correct vs incorrect sentence examples."
+    if subject == "social_studies":
+        return "Social Studies style: give clear historical/geographical context, key dates or comparisons, and a short takeaway."
+    return "Mathematics style: show Given/Formula/Steps/Final Answer for calculations, or Direct Answer/Concept/Example for concepts."
 
 
 def _sanitize_student_question(question: str, nonce: str) -> str:
@@ -64,9 +99,13 @@ class PromptBuilder:
         allowed_ids = [chunk.citation_id for chunk in chunks]
         safe_question = _sanitize_student_question(retrieval.normalized_question or request.question, nonce)
 
+        effective_subject = _detect_subject(safe_question, request.subject)
         metadata_lines = [
             "[VERIFIED_APPLICATION_METADATA]",
             f"verified_student_grade: Grade {request.verified_selected_grade}",
+            f"effective_subject: {effective_subject}",
+            f"grade_guidance: {_grade_guidance(request.verified_selected_grade)}",
+            f"subject_guidance: {_subject_guidance(effective_subject)}",
             f"allowed_citation_ids: {', '.join(allowed_ids) if allowed_ids else 'NONE'}",
         ]
         if request.subject:
@@ -77,6 +116,12 @@ class PromptBuilder:
             metadata_lines.append(f"lesson_filter: {request.lesson}")
         if request.topic:
             metadata_lines.append(f"topic_filter: {request.topic}")
+
+        sympy_check = verify_question_with_sympy(safe_question)
+        if sympy_check and sympy_check.verified:
+            metadata_lines.append(f"[SYMPY_VERIFIED_MATH] {sympy_check.summary}")
+            if sympy_check.exact_answer:
+                metadata_lines.append(f"sympy_exact_answer: {sympy_check.exact_answer}")
 
         parts = [
             "\n".join(metadata_lines),

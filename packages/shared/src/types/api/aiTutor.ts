@@ -36,6 +36,13 @@ export interface AiTutorRequest {
   conversationHistory?: Array<{ sender: "bot" | "user"; text: string }>;
 }
 
+export interface AiTutorDiagram {
+  kind: string;
+  title: string;
+  svg: string;
+  caption?: string | null;
+}
+
 export interface AiTutorResponse {
   success: boolean;
   answer: string;
@@ -49,4 +56,5 @@ export interface AiTutorResponse {
   status?: AiTutorApplicationStatus;
   requestId?: string;
   citations?: AiTutorCitation[];
+  diagram?: AiTutorDiagram | null;
 }

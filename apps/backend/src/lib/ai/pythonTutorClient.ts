@@ -16,6 +16,7 @@ import { z } from "zod";
 import type {
   AiTutorApplicationStatus,
   AiTutorCitation,
+  AiTutorDiagram,
 } from "@intellia360/shared/types/api/aiTutor";
 
 const DEFAULT_TIMEOUT_MS = 35_000;
@@ -88,6 +89,7 @@ export interface PythonTutorResult {
   verifiedSelectedGrade: number;
   answer: string;
   citations: AiTutorCitation[];
+  diagram?: AiTutorDiagram | null;
   httpStatus: 200;
   latencyMs: number;
 }
@@ -168,6 +170,16 @@ const PythonTutorAskResponseSchema = z
     verified_selected_grade: z.number().int().min(1).max(12),
     answer: z.string().min(1).max(16_000),
     citations: z.array(PythonCitationSchema).max(20),
+    diagram: z
+      .object({
+        kind: z.string().min(1).max(64),
+        title: z.string().min(1).max(200),
+        svg: z.string().min(1).max(64_000),
+        caption: z.string().max(400).nullable().optional(),
+      })
+      .strict()
+      .nullable()
+      .optional(),
     error_code: z.string().max(128).nullable().optional(),
   })
   .strict();
@@ -730,6 +742,15 @@ export async function askPythonTutor(input: AskPythonTutorInput): Promise<Python
     verifiedSelectedGrade: data.verified_selected_grade,
     answer: data.answer,
     citations: sanitizedCitations,
+    diagram:
+      data.status === "success" && data.diagram
+        ? {
+            kind: data.diagram.kind,
+            title: data.diagram.title,
+            svg: data.diagram.svg,
+            caption: data.diagram.caption ?? null,
+          }
+        : null,
     httpStatus: 200,
     latencyMs: Date.now() - started,
   };

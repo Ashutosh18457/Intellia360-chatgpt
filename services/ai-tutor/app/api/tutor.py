@@ -29,6 +29,7 @@ from app.schemas.generation import (
     GenerationRequest,
     GenerationResponse,
     GenerationStatus,
+    TutorDiagram,
 )
 from app.schemas.retrieval import SourceCitation, _SUBJECT_FILTER_RE, _clean_optional_filter
 
@@ -160,6 +161,7 @@ class TutorAskResponse(BaseModel):
     verified_selected_grade: int = Field(..., ge=1, le=12)
     answer: str
     citations: list[TutorCitation] = Field(default_factory=list)
+    diagram: TutorDiagram | None = None
     error_code: str | None = None
 
 
@@ -191,6 +193,7 @@ def _generation_to_tutor_response(gen: GenerationResponse) -> TutorAskResponse:
         verified_selected_grade=gen.verified_grade,
         answer=gen.answer,
         citations=safe_citations,
+        diagram=gen.diagram if gen.status == "success" else None,
         error_code=safe_error_code,
     )
 

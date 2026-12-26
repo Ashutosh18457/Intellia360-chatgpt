@@ -5,6 +5,7 @@ from fractions import Fraction
 import re
 from typing import Literal
 
+from app.math.sympy_verifier import verify_question_with_sympy
 from app.schemas.generation import AnswerValidationResult, GroundingCheckResult
 from app.schemas.retrieval import RetrievedChunkRecord
 
@@ -351,6 +352,29 @@ class GroundingValidator:
                 failure_code="MATHEMATICAL_CONTRADICTION",
                 issues=math_issues,
             )
+
+        # 4b. SymPy independent question-answer verification for deterministic calculations
+        sympy_res = None if " or " in question.lower() else verify_question_with_sympy(question)
+        if (
+            sympy_res is not None
+            and sympy_res.verified
+            and sympy_res.kind in ("percentage", "simple_interest", "proportion", "statistics_mean", "equation_solve")
+            and sympy_res.exact_answer
+        ):
+            expected_val = sympy_res.exact_answer.split("=")[-1].strip()
+            if expected_val and re.fullmatch(r"-?\d+(?:/\d+)?", expected_val):
+                if not re.search(rf"(?<![\d.]){re.escape(expected_val)}(?!\d|\.\d)", validation.normalized_answer):
+                    return GroundingCheckResult(
+                        grounded=False,
+                        citation_alignment_ok=True,
+                        math_consistency_ok=False,
+                        addresses_question_ok=True,
+                        unsupported_reference_ok=True,
+                        failure_code="MATHEMATICAL_CONTRADICTION",
+                        issues=[
+                            f"Answer does not match SymPy-verified result ({sympy_res.exact_answer})."
+                        ],
+                    )
 
         # 5. Contradictory abstention phrasing inside an "answered" response
         if _ABSTENTION_PHRASE_RE.search(validation.normalized_answer):

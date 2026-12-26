@@ -454,11 +454,12 @@ class GradeIsolatedRetriever:
                 )
             search_latency_ms = round((time.perf_counter() - search_started) * 1000, 2)
 
-            # 7. Relevance filtering, deterministic ranking & deduplication
+            # 7. Relevance filtering, hybrid semantic+keyword reranking & deduplication
             filter_result = self.relevance_filter.filter_and_rank(
                 search_result.hits,
                 min_score=effective_min_score,
                 top_k=effective_top_k,
+                query_text=processed_query.normalized_question,
             )
 
             # 8. Budgeted context construction & 1-to-1 citation building
