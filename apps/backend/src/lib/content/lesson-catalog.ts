@@ -248,7 +248,10 @@ const link = (url: string) => ({ enabled: Boolean(url), url });
 function modulesFromTopic(topic: Json, gradeId: string) {
   const cards = isObject(topic.actionCards) ? topic.actionCards : {};
   const ids = topicIds(topic);
-  const curatedNotes = ids.some((id) => EDUNOTES_REGISTRY[gradeId]?.[id]?.fileId);
+  const curatedNotes = ids.some((id) => {
+    const note = EDUNOTES_REGISTRY[gradeId]?.[id];
+    return Boolean(note?.fileId || note?.localFile);
+  });
   const practice = text(cards.practice);
 
   return {
