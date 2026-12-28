@@ -30,6 +30,7 @@ from app.schemas.generation import (
     GenerationResponse,
     GenerationStatus,
     TutorDiagram,
+    clean_optional_ai_context,
 )
 from app.schemas.retrieval import SourceCitation, _SUBJECT_FILTER_RE, _clean_optional_filter
 
@@ -49,6 +50,7 @@ class TutorAskRequest(BaseModel):
     subject: str | None = None
     lesson: str | None = None
     topic: str | None = None
+    ai_context: str | None = None
     conversation_history: list[ConversationHistoryTurn] = Field(
         default_factory=list,
         max_length=6,
@@ -108,6 +110,11 @@ class TutorAskRequest(BaseModel):
     @classmethod
     def validate_optional_label(cls, value: str | None, info) -> str | None:
         return _clean_optional_filter(value, info.field_name)
+
+    @field_validator("ai_context", mode="before")
+    @classmethod
+    def validate_ai_context(cls, value: Any) -> str | None:
+        return clean_optional_ai_context(value)
 
     @model_validator(mode="after")
     def validate_history_turns(self) -> "TutorAskRequest":
@@ -526,6 +533,7 @@ async def ask_tutor(
         subject=ask_req.subject,
         lesson=ask_req.lesson,
         topic=ask_req.topic,
+        ai_context=ask_req.ai_context,
         conversation_history=ask_req.conversation_history,
     )
 

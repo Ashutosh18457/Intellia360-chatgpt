@@ -219,10 +219,11 @@ export async function POST(request: NextRequest) {
   }
 
   // --------------------------------------------------
-  // 5. Verified curriculum subject lookup (best-effort; never forwards PII or learner profile)
+  // 5. Verified curriculum subject & aiContext lookup (best-effort; never forwards PII or learner profile)
   // --------------------------------------------------
 
   let verifiedSubject: string | undefined;
+  let verifiedAiContext: string | undefined;
   try {
     const state = await loadLearnerState(session.userId);
     const context = buildTutorContext(state, lessonId);
@@ -232,6 +233,16 @@ export async function POST(request: NextRequest) {
         typeof topicSubject === "string" && /^[a-z][a-z0-9_-]{1,63}$/.test(topicSubject.trim())
           ? topicSubject.trim()
           : "math";
+      if (context.topic.aiContext) {
+        const cleanedAiContext = context.topic.aiContext
+          .replace(/[\x00-\x08\x0a-\x1f\x7f]/g, " ")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 1_500);
+        if (cleanedAiContext) {
+          verifiedAiContext = cleanedAiContext;
+        }
+      }
     }
   } catch (err) {
     console.error(
@@ -255,6 +266,7 @@ export async function POST(request: NextRequest) {
       question: message,
       verifiedGrade: studentGradeId,
       ...(verifiedSubject ? { subject: verifiedSubject } : {}),
+      ...(verifiedAiContext ? { aiContext: verifiedAiContext } : {}),
       ...(memorySnapshot.history.length > 0
         ? { conversationHistory: memorySnapshot.history }
         : {}),

@@ -43,6 +43,25 @@ GenerationStatus = Literal[
 ]
 
 
+MAX_AI_CONTEXT_CHARS = 1500
+
+
+def clean_optional_ai_context(value: str | None) -> str | None:
+    """Validate optional server-verified curriculum aiContext metadata strictly."""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError("ai_context must be a string.")
+    if any((ord(ch) < 32 and ch != "\t") or ord(ch) == 127 for ch in value) or "\x00" in value:
+        raise ValueError("ai_context contains invalid control characters.")
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    if len(cleaned) > MAX_AI_CONTEXT_CHARS:
+        raise ValueError(f"ai_context exceeds maximum length of {MAX_AI_CONTEXT_CHARS} characters.")
+    return cleaned
+
+
 class GenerationRequest(BaseModel):
     """Strict student answer generation request without insecure caller overrides."""
 
@@ -54,6 +73,7 @@ class GenerationRequest(BaseModel):
     chapter: str | None = None
     lesson: str | None = None
     topic: str | None = None
+    ai_context: str | None = None
     request_id: str | None = None
     conversation_history: list[ConversationHistoryTurn] = Field(
         default_factory=list,
@@ -97,6 +117,11 @@ class GenerationRequest(BaseModel):
     @classmethod
     def validate_optional_label(cls, value: str | None, info) -> str | None:
         return _clean_optional_filter(value, info.field_name)
+
+    @field_validator("ai_context", mode="before")
+    @classmethod
+    def validate_ai_context(cls, value: Any) -> str | None:
+        return clean_optional_ai_context(value)
 
     @field_validator("request_id")
     @classmethod

@@ -13,7 +13,21 @@ _PURE_ARITH_RE = re.compile(r"^[0-9+\-*/^().\s]+$")
 _MIXED_NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_.])(\d+)\s+(\d+/\d+)(?![A-Za-z0-9_.])")
 _PERCENT_RE = re.compile(r"(?<![A-Za-z0-9_.])(\d+(?:\.\d+)?)%")
 _OVERSIZED_LITERAL_RE = re.compile(r"\d{16,}")
-_CLAUSE_SPLIT_RE = re.compile(r"[,;\n\r]|:\s+|(?<!\d)\.(?!\d)")
+_THOUSANDS_COMMA_RE = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")
+_CLAUSE_SPLIT_RE = re.compile(r",\s+|(?<!\d),|,(?!\d{3}(?!\d))|[;\n\r]|:\s+|(?<!\d)\.(?!\d)")
+_NUMBERED_LIST_PREFIX_RE = re.compile(r"^\s*\d+[.)]\s+")
+_GUIDED_HINT_PROMPT_RE = re.compile(
+    r"(?:what\s+(?:number|value|answer|result|do\s+you\s+get|is\s+the\s+(?:sum|difference|product|quotient|remainder|total|answer|result))|"
+    r"can\s+you\s+(?:find|calculate|solve|finish|work\s+out|try)|"
+    r"your\s+turn|try\s+(?:solving|calculating|finishing|adding|subtracting|multiplying|dividing)|"
+    r"give\s+it\s+a\s+try)[^.!]*\?(?:\s*\[S\d+\]\.?)*\s*$",
+    re.IGNORECASE,
+)
+_FINAL_ANSWER_CLAIM_RE = re.compile(
+    r"\b(?:direct\s+answer|final\s+answer|therefore|thus|so\s+the\s+(?:answer|result|total|mean|interest)\s+is)\b"
+    r"|\b(?:is|equals|=)\s*-?\d+(?:,\d{3})*(?:\.\d+)?(?:\s*%|\s*/\s*\d+)?(?:\s*\[S\d+\])?\s*[.!]",
+    re.IGNORECASE,
+)
 _PROSE_LEAD_RE = re.compile(
     r"^(?:.*?\b(?:[A-Za-z]{2,}(?<!sqrt)(?<!sin)(?<!cos)(?<!tan)|is|so|or|to|of|by|in|if|at)\b[\s:,]*)+",
     re.IGNORECASE,
@@ -57,6 +71,7 @@ def _normalize_arith_notation(expr: str) -> str:
         .replace("\u00b2", "^2")
         .replace("\u00b3", "^3")
     )
+    normalized = _THOUSANDS_COMMA_RE.sub("", normalized)
     normalized = _MIXED_NUMBER_RE.sub(r"(\1+\2)", normalized)
     normalized = _PERCENT_RE.sub(r"(\1/100)", normalized)
     return normalized
@@ -149,8 +164,10 @@ def _safe_eval_arith(expr: str) -> Fraction | None:
 
 
 def _trim_equation_lhs(segment: str) -> str:
-    """Strip leading prose words without splitting algebraic prefixes like '2x' or 'a^2'."""
-    cleaned = segment.strip()
+    """Strip leading prose words or list numbers without splitting algebraic prefixes like '2x' or 'a^2'."""
+    cleaned = _NUMBERED_LIST_PREFIX_RE.sub("", segment.strip()).strip()
+    if cleaned.startswith("**"):
+        cleaned = cleaned[2:].strip()
     match = _PROSE_LEAD_RE.match(cleaned)
     if match:
         candidate = cleaned[match.end() :].strip()
@@ -162,6 +179,8 @@ def _trim_equation_lhs(segment: str) -> str:
 def _trim_equation_rhs(segment: str) -> str:
     """Strip trailing citations or prose conjunctions cleanly."""
     cleaned = _PROSE_TAIL_RE.sub("", segment).strip()
+    if cleaned.endswith("**"):
+        cleaned = cleaned[:-2].strip()
     return cleaned.rstrip(".,;:!?]) ") if not cleaned.endswith(")") else cleaned.rstrip(".,;:!? ")
 
 
@@ -221,7 +240,8 @@ def _check_arithmetic_consistency(answer: str) -> tuple[bool, list[str]]:
 
 def _extract_content_tokens(text: str) -> set[str]:
     tokens = set()
-    for raw in re.findall(r"[A-Za-z0-9/]+", text.lower()):
+    normalized = _THOUSANDS_COMMA_RE.sub("", text).lower()
+    for raw in re.findall(r"[A-Za-z0-9/]+", normalized):
         if re.fullmatch(r"s\d+", raw):
             continue
         if len(raw) >= 3 and raw not in _STOPWORDS:
@@ -363,7 +383,25 @@ class GroundingValidator:
         ):
             expected_val = sympy_res.exact_answer.split("=")[-1].strip()
             if expected_val and re.fullmatch(r"-?\d+(?:/\d+)?", expected_val):
-                if not re.search(rf"(?<![\d.]){re.escape(expected_val)}(?!\d|\.\d)", validation.normalized_answer):
+                ans_no_commas = _THOUSANDS_COMMA_RE.sub("", validation.normalized_answer)
+                candidates = [expected_val]
+                if "/" in expected_val:
+                    frac_val = Fraction(expected_val)
+                    if frac_val.denominator != 0:
+                        dec_val = float(frac_val)
+                        dec_str = f"{dec_val:g}"
+                        if dec_str not in candidates:
+                            candidates.append(dec_str)
+                matched_expected = any(
+                    re.search(rf"(?<![\d.]){re.escape(cand)}(?!\d|\.\d)", ans_no_commas)
+                    for cand in candidates
+                )
+                is_guided_scaffold = (
+                    not matched_expected
+                    and _GUIDED_HINT_PROMPT_RE.search(validation.normalized_answer) is not None
+                    and _FINAL_ANSWER_CLAIM_RE.search(validation.normalized_answer) is None
+                )
+                if not matched_expected and not is_guided_scaffold:
                     return GroundingCheckResult(
                         grounded=False,
                         citation_alignment_ok=True,

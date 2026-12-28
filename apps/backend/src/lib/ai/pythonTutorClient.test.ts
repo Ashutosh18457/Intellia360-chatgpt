@@ -500,4 +500,46 @@ describe("askPythonTutor signing, transport, and runtime validation", () => {
       kind: "invalid-response",
     });
   });
+
+  it("forwards bounded aiContext as signed ai_context and rejects invalid control chars or oversized values", async () => {
+    const sampleContext = "Use the Decimal Wall and Base-10 scaling step-by-step.";
+    const fetchMock = vi.fn().mockImplementation(async (_url, init) => {
+      const rawBytes = Buffer.from(init?.body as Uint8Array);
+      const parsedPayload = JSON.parse(rawBytes.toString("utf8"));
+      expect(parsedPayload.ai_context).toBe(sampleContext);
+      const headers = init?.headers as Record<string, string>;
+      expect(headers[HEADER_INTERNAL_SIGNATURE]).toBe(
+        signInternalHttpPayload({
+          secret: VALID_SECRET,
+          method: "POST",
+          path: "/v1/tutor/ask",
+          rawBodyBytes: rawBytes,
+          timestamp: headers[HEADER_INTERNAL_TIMESTAMP],
+          nonce: headers[HEADER_INTERNAL_NONCE],
+        })
+      );
+      return jsonReply(200, makeValidPythonResponse({ requestId: parsedPayload.request_id, grade: 4 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await askPythonTutor({
+      question: "Compare 0.2 and 0.12",
+      verifiedGrade: "grade4",
+      subject: "math",
+      aiContext: `  ${sampleContext}  `,
+    });
+    expect(res.status).toBe("success");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    for (const badContext of ["", "   ", "bad\x00context", "bad\ncontext", "x".repeat(1501)]) {
+      await expect(
+        askPythonTutor({
+          question: "Compare 0.2 and 0.12",
+          verifiedGrade: "grade4",
+          aiContext: badContext,
+        })
+      ).rejects.toMatchObject({ kind: "invalid-request", httpStatus: 400 });
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

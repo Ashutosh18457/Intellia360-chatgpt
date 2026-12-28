@@ -199,3 +199,60 @@ def test_semantic_grounding_audit_cases_and_explicit_deterministic_boundaries() 
     r_uf = gv.validate(question="Explain 3/4 + 1/2", validation=unsupported_formula, active_chunks=[c1])
     assert r_uf.grounded is True
     assert any("full semantic entailment is not guaranteed" in w.lower() for w in r_uf.warnings)
+
+
+def test_grade4_comma_numbers_and_guided_scaffold_grounding() -> None:
+    gv = GroundingValidator()
+    g4_chunk = RetrievedChunkRecord(
+        citation_id="S1",
+        document_id="g4-whole",
+        document_title="Grade 4 Whole Numbers",
+        document_version=1,
+        grade=4,
+        subject="math",
+        chapter="Chapter 1",
+        lesson="Place Value",
+        topic="Whole Numbers",
+        page_number=3,
+        chunk_id="chk-g4-1",
+        chunk_index=0,
+        content_hash="c" * 64,
+        text="Place value up to 100,000. 10 thousands = 1 ten thousand. A quarter is 25% = 1/4.",
+        similarity_score=0.87,
+        token_count=20,
+        embedding_provider="gemini",
+        embedding_model="gemini-embedding-001",
+        embedding_dimension=768,
+    )
+
+    # Valid Grade 4 comma-grouped equations (Comma Gate) and numbered bold steps MUST pass
+    for q, ans in (
+        ("What is 45,302 in expanded form?", "1. 40,000 + 5,000 + 300 + 2 = 45,302 [S1]."),
+        ("What is 1,234 x 5?", "1. Using the Area Model for 1,234 \u00d7 5:\n2. 1,000 \u00d7 5 = 5,000\n3. Total = 5,000 + 1,000 + 150 + 20 = 6,170 [S1]."),
+        ("What is 1234 x 5?", "1. 1,234 \u00d7 5 = 6,170 [S1]."),
+        ("What is 2,000 - 500?", "1. 2,000 \u2212 500 = 1,500 [S1]."),
+        ("What is 300 x 20?", "300 \u00d7 20 = 6,000 [S1]."),
+        ("What is 1000 + 200?", "1. **1,000 + 200 = 1,200** [S1]."),
+        ("Find the mean of 1000, 2000, 3000", "1. 1,000 + 2,000 + 3,000 = 6,000.\n2. 6,000 \u00f7 3 = 2,000 [S1]."),
+        ("What is 25% of 80?", "1. 25% is 1/4 of 100%.\n2. Divide 80 into 4 equal groups. What number do you get? [S1]"),
+        ("What is 25% of 80?", "1. 25% = 1/4.\n2. 80 \u00f7 4 = 20 [S1]."),
+        ("What is 50% of 1?", "1. Across the Decimal Wall, 50% = 0.5 [S1]."),
+    ):
+        val = AnswerValidationResult(
+            valid=True, normalized_status="answered", normalized_answer=ans, validated_citation_ids=["S1"]
+        )
+        res = gv.validate(question=q, validation=val, active_chunks=[g4_chunk])
+        assert res.grounded is True, f"Expected pass for {q!r} / {ans!r}, got {res.failure_code}: {res.issues}"
+
+    # Wrong comma-grouped math and wrong SymPy results MUST still fail
+    for q, bad_ans in (
+        ("What is 1000 + 2000?", "1,000 + 2,000 = 4,000 [S1]."),
+        ("What is 1000 + 200?", "1. 1,000 + 200 = 1,400 [S1]."),
+        ("What is 25% of 80?", "1. 25% of 80 is 25. Would you like to try another? [S1]"),
+    ):
+        val = AnswerValidationResult(
+            valid=True, normalized_status="answered", normalized_answer=bad_ans, validated_citation_ids=["S1"]
+        )
+        res = gv.validate(question=q, validation=val, active_chunks=[g4_chunk])
+        assert res.grounded is False, f"Expected fail for {q!r} / {bad_ans!r}"
+        assert res.failure_code == "MATHEMATICAL_CONTRADICTION"

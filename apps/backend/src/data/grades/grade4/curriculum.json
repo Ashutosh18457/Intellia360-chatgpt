@@ -13,7 +13,7 @@
       "tag": "Today's Adventure",
       "lessonId": "line-graphs",
       "title": "Line graphs",
-      "subtitle": "Learn all about Line graphs in this exciting lesson!",
+      "subtitle": "Track trends over time by reading and plotting points on line graphs!",
       "ctaText": "Start Learning →",
       "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/line-graphs/",
       "visualizerKey": "place-value",
@@ -27,14 +27,14 @@
       "edunotes": "/student/lesson/edunotes",
       "practice": "/student/quiz/practice-1"
     },
-    "aiContext": "The student is currently learning about Line graphs."
+    "aiContext": "The student is learning to read, plot, and interpret line graphs in Grade 4 Singapore Math. Use the core idea of line graphs (trends over time): each plotted point records a measurement at a specific time, and straight line segments connect points to show increases (upward slope), decreases (downward slope), or no change (flat horizontal segment), while steepness shows the rate of change. Contrast line graphs (continuous trends over time) with bar charts (separate categories) and coach reading intermediate points accurately."
   },
   "standaloneTopics": [],
   "chapters": [
     {
       "id": "chap_1",
       "chapterNumber": 1,
-      "title": "Chapter 1 : Whole Numbers (Up to 100,000)",
+      "title": "Chapter 1 : Whole Numbers & Patterns (Up to 100,000)",
       "topicsCount": 5,
       "topics": [
         {
@@ -51,7 +51,7 @@
             "tag": "Today's Adventure",
             "lessonId": "read-and-write-numbers-up-to-100000",
             "title": "Read and write numbers up to 100,000",
-            "subtitle": "Learn all about Read and write numbers up to 100,000 in this exciting lesson!",
+            "subtitle": "Cross the Comma Gate (\"Thousand\") to read and write 5-digit numbers with confidence!",
             "ctaText": "Start Learning →",
             "ctaUrl": "read-and-write-upto-100000.vercel.app",
             "visualizerKey": "place-value",
@@ -65,7 +65,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Read and write numbers up to 100,000."
+          "aiContext": "The student is learning to read and write whole numbers up to 100,000 in numerals and words using Grade 4 Singapore Math strategies. Use the Comma Gate (\"Thousand\") metaphor: the comma separates the thousands period from the hundreds-tens-ones period, and we say \"thousand\" when crossing the gate (e.g., 45,302 is \"forty-five thousand, three hundred two\"). Highlight the Invisible Hero Zero as a vital placeholder that keeps digits in the right rooms when a place is empty (e.g., 40,508). Connect place groupings to the Base-10 Upgrader Machine (10 of one unit upgrades to 1 of the next: 10 thousands = 1 ten thousand). Watch for dropped zeros or inserting \"and\" inside whole numbers."
         },
         {
           "id": "place-value",
@@ -81,7 +81,7 @@
             "tag": "Today's Adventure",
             "lessonId": "place-value",
             "title": "Place value (ten thousands, thousands, hundreds, tens, ones)",
-            "subtitle": "Learn all about Place value in this exciting lesson!",
+            "subtitle": "Power up the Base-10 Upgrader Machine across ones to ten thousands!",
             "ctaText": "Start Learning →",
             "ctaUrl": "placevalue-quest.vercel.app",
             "visualizerKey": "place-value",
@@ -95,7 +95,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Place value."
+          "aiContext": "The student is learning place value up to 100,000 (ten thousands, thousands, hundreds, tens, ones) using Grade 4 Singapore Math strategies. Use the Base-10 Upgrader Machine metaphor: whenever a column collects 10 units, it upgrades and bundles into 1 unit in the next column to the left (each step left is 10x greater). Reinforce the Invisible Hero Zero as the placeholder holding empty rooms open and the Comma Gate (\"Thousand\") dividing the thousands period from the ones period. Distinguish clearly between a digit's face value (e.g., 6) and its place value (e.g., 6,000 or 60,000)."
         },
         {
           "id": "expanded-form-of-numbers",
@@ -111,7 +111,7 @@
             "tag": "Today's Adventure",
             "lessonId": "expanded-form-of-numbers",
             "title": "Expanded form of numbers",
-            "subtitle": "Learn all about Expanded form of numbers in this exciting lesson!",
+            "subtitle": "Break 5-digit numbers apart cleanly without losing any Invisible Hero Zero!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/expanded-form-grade3/",
             "visualizerKey": "place-value",
@@ -125,7 +125,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Expanded form of numbers."
+          "aiContext": "The student is learning expanded form for numbers up to 100,000 using Grade 4 Singapore Math strategies. Use the Base-10 Upgrader Machine to show how each digit contributes a value based on its column (e.g., 34,072 = 30,000 + 4,000 + 70 + 2). Apply the Comma Gate (\"Thousand\") to group the thousands apart from hundreds, tens, and ones, and emphasize the Invisible Hero Zero when recombining expanded parts back into standard form (keeping the 0 in the hundreds place so 34,072 does not collapse into 3,472)."
         },
         {
           "id": "comparing-and-ordering-numbers",
@@ -141,7 +141,7 @@
             "tag": "Today's Adventure",
             "lessonId": "comparing-and-ordering-numbers",
             "title": "Comparing and ordering numbers",
-            "subtitle": "Learn all about Comparing and ordering numbers in this exciting lesson!",
+            "subtitle": "Compare 5-digit numbers left to right across the Comma Gate!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://comparing-ordering-grade4.vercel.app/",
             "visualizerKey": "place-value",
@@ -155,7 +155,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Comparing and ordering numbers."
+          "aiContext": "The student is learning to compare and order whole numbers up to 100,000 using >, <, and = (ascending and descending order) in Grade 4 Singapore Math. Coach aligning digits by place value using the Comma Gate (\"Thousand\") and Invisible Hero Zero placeholders before comparing from the greatest place value on the left to the right (so 9,850 is never mistaken as larger than 10,200). Use the Base-10 Upgrader Machine to explain why 1 ten thousand is greater than any combination of thousands up to 9,999."
         },
         {
           "id": "number-patterns-and-sequences",
@@ -171,7 +171,7 @@
             "tag": "Today's Adventure",
             "lessonId": "number-patterns-and-sequences",
             "title": "Number patterns and sequences",
-            "subtitle": "Learn all about Number patterns and sequences in this exciting lesson!",
+            "subtitle": "Become a Pattern Detective and uncover the hidden rule in every sequence!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/G7-Patterns-and-Systematic-Lists/",
             "visualizerKey": "place-value",
@@ -185,14 +185,14 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Number patterns and sequences."
+          "aiContext": "The student is learning number patterns and sequences up to 100,000 using Grade 4 Singapore Math reasoning. Use the Pattern Detective metaphor: inspect neighboring terms, find the constant jump or rule between consecutive numbers (e.g., +10, +100, +1,000, -50, or alternating rules), and verify that the rule works across the whole sequence. Use the Base-10 Upgrader Machine to handle place-value rollovers smoothly (e.g., crossing from 29,800 to 30,800 when adding 1,000)."
         }
       ]
     },
     {
       "id": "chap_2",
       "chapterNumber": 2,
-      "title": "Chapter 2 : Addition and Subtraction",
+      "title": "Chapter 2 : Addition & Subtraction",
       "topicsCount": 3,
       "topics": [
         {
@@ -209,7 +209,7 @@
             "tag": "Today's Adventure",
             "lessonId": "add-and-subtract-numbers-up-to-5-digits",
             "title": "Add and subtract numbers up to 5 digits",
-            "subtitle": "Learn all about Add and subtract numbers up to 5 digits in this exciting lesson!",
+            "subtitle": "Add and subtract up to 5 digits using smart place-value regrouping!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://intellia-add-and-subtract-numbers.vercel.app/",
             "visualizerKey": "place-value",
@@ -223,7 +223,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Add and subtract numbers up to 5 digits."
+          "aiContext": "The student is learning to add and subtract numbers up to 5 digits (within 100,000) in Grade 4 Singapore Math, including multi-step regrouping and subtracting across zeros (e.g., 40,000 - 12,356). Connect standard algorithms to the Base-10 Upgrader Machine (upgrading 10 smaller units into 1 larger unit when adding, and unbundling 1 larger unit into 10 smaller units when subtracting). Offer the Number Bond Splitter to break tricky numbers into friendlier parts and the Jump Line to count up when checking subtraction."
         },
         {
           "id": "mental-math-strategies",
@@ -239,7 +239,7 @@
             "tag": "Today's Adventure",
             "lessonId": "mental-math-strategies",
             "title": "Mental math strategies",
-            "subtitle": "Learn all about Mental math strategies in this exciting lesson!",
+            "subtitle": "Calculate mentally with the Number Bond Splitter, Friendly Number Magnet, and Jump Line!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://intellia-mental-maths.vercel.app/",
             "visualizerKey": "place-value",
@@ -253,7 +253,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Mental math strategies."
+          "aiContext": "The student is learning Grade 4 Singapore Math mental addition and subtraction strategies. Use all three metaphors: (1) Number Bond Splitter — split a number into convenient parts to make tens, hundreds, or thousands (e.g., 48 + 35 = 48 + 2 + 33 = 83); (2) Friendly Number Magnet — snap to a nearby friendly multiple of 10, 100, or 1,000 and compensate (e.g., 64 + 99 = 64 + 100 - 1 = 163, or 300 - 198 = 300 - 200 + 2 = 102); (3) Jump Line — make friendly forward or backward hops on an open number line to add or find differences. Encourage explaining why a chosen strategy fits the numbers."
         },
         {
           "id": "estimation-before-solving",
@@ -269,7 +269,7 @@
             "tag": "Today's Adventure",
             "lessonId": "estimation-before-solving",
             "title": "Estimation before solving",
-            "subtitle": "Learn all about Estimation before solving in this exciting lesson!",
+            "subtitle": "Snap numbers to Friendly Number Magnets to estimate and check answers!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/add-sub-zero-g3/",
             "visualizerKey": "place-value",
@@ -283,7 +283,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Estimation before solving."
+          "aiContext": "The student is learning estimation before solving using rounding to the nearest ten, hundred, or thousand in Grade 4 Singapore Math. Use the Friendly Number Magnet metaphor to show how numbers pull toward the nearest benchmark (5 or higher pulls up) and the Jump Line to visualize which friendly benchmark is closer and spot midpoints (like 50 or 500). Build the habit of estimating before calculating and comparing the exact answer to the estimate to catch place-value or regrouping mistakes."
         }
       ]
     },
@@ -307,7 +307,7 @@
             "tag": "Today's Adventure",
             "lessonId": "multiplication-facts-up-to-9x9-tables",
             "title": "Multiplication facts (up to 9×9 tables)",
-            "subtitle": "Learn all about Multiplication facts in this exciting lesson!",
+            "subtitle": "Master 9x9 tables using arrays and multiplying by parts!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://multiply-quest.vercel.app/",
             "visualizerKey": "place-value",
@@ -321,7 +321,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Multiplication facts."
+          "aiContext": "The student is mastering multiplication facts up to 9x9 tables using Grade 4 Singapore Math strategies. Use the Area Model / Multiplying by Parts metaphor to break harder facts into friendly known parts (e.g., 7 x 8 = (5 x 8) + (2 x 8) = 40 + 16 = 56, or 9 x n = (10 x n) - n). Highlight the commutative property (6 x 8 = 8 x 6), visual arrays, and fact families linking multiplication directly to division."
         },
         {
           "id": "multiplying-4-digit-x-1-digit-and-3-digit-x-2-digit",
@@ -337,7 +337,7 @@
             "tag": "Today's Adventure",
             "lessonId": "multiplying-4-digit-x-1-digit-and-3-digit-x-2-digit",
             "title": "Multiplying: 4-digit × 1-digit & 3-digit × 2-digit numbers",
-            "subtitle": "Learn all about Multiplying large numbers in this exciting lesson!",
+            "subtitle": "Multiply large numbers with the Area Model and the Magic Zero place-value shift!",
             "ctaText": "Start Learning →",
             "ctaUrl": "digit-multiplication.vercel.app",
             "visualizerKey": "place-value",
@@ -351,7 +351,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Multiplying 4-digit by 1-digit and 3-digit by 2-digit numbers."
+          "aiContext": "The student is learning to multiply 4-digit x 1-digit and 3-digit x 2-digit numbers in Grade 4 Singapore Math. Use the Area Model / Multiplying by Parts metaphor to split each factor by place value into boxes (partial products), multiply each part, and add the partial products together. When multiplying by the tens digit of a 2-digit number, emphasize the Magic Zero (place value shift): writing 0 in the ones column because multiplying by tens (e.g., 30 = 3 x 10) shifts every digit one place left — never describe it as a meaningless trick. Estimate first to verify the size of the final product."
         }
       ]
     },
@@ -375,7 +375,7 @@
             "tag": "Today's Adventure",
             "lessonId": "division-with-remainder",
             "title": "Division with remainder",
-            "subtitle": "Learn all about Division with remainder in this exciting lesson!",
+            "subtitle": "Share fairly, interpret remainders, and check with multiplication!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/Grade4-Division-with-Remainder/",
             "visualizerKey": "place-value",
@@ -389,7 +389,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Division with remainder."
+          "aiContext": "The student is learning division with remainder using Grade 4 Singapore Math equal sharing and equal grouping concepts. Emphasize the rule that the remainder must always be strictly less than the divisor (0 <= remainder < divisor). Coach students to interpret remainders in context (rounding up for enough boxes/vehicles, dropping leftovers, or reporting the remainder itself) and verify answers using (Quotient x Divisor) + Remainder = Dividend."
         },
         {
           "id": "dividing-4-digit-numbers-by-1-digit",
@@ -405,7 +405,7 @@
             "tag": "Today's Adventure",
             "lessonId": "dividing-4-digit-numbers-by-1-digit",
             "title": "Dividing 4-digit numbers by 1-digit",
-            "subtitle": "Learn all about Dividing 4-digit numbers by 1-digit in this exciting lesson!",
+            "subtitle": "Divide 4-digit numbers step by step using place-value unbundling!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/Grade4-Division-4-digit/",
             "visualizerKey": "place-value",
@@ -419,7 +419,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Dividing 4-digit numbers by 1-digit."
+          "aiContext": "The student is learning to divide 4-digit numbers by a 1-digit divisor in Grade 4 Singapore Math. Connect long division steps to running the Base-10 Upgrader Machine in reverse — unbundling leftover thousands into hundreds, hundreds into tens, and tens into ones. Watch for missing placeholder zeros (Invisible Hero Zero) in the quotient when a place value is too small to divide, and always check with (Quotient x Divisor) + Remainder = Dividend."
         }
       ]
     },
@@ -443,7 +443,7 @@
             "tag": "Today's Adventure",
             "lessonId": "factors-of-numbers",
             "title": "Factors of numbers",
-            "subtitle": "Learn all about Factors of numbers in this exciting lesson!",
+            "subtitle": "Draw Factor Rainbows to catch every factor pair and spot Prime Numbers!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/factors-of-numbers/",
             "visualizerKey": "place-value",
@@ -457,7 +457,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Factors of numbers."
+          "aiContext": "The student is learning to find factors of whole numbers up to 100 in Grade 4 Singapore Math (numbers that divide evenly with no remainder). Use the Factor Rainbows metaphor: start with 1 and the number itself, then test 2, 3, 4, ... arcing each factor pair together so no pair is missed, stopping when pairs meet or repeat. Introduce Prime Numbers as numbers with exactly two factors (1 and itself — a single-arch Factor Rainbow), contrast them with composite numbers (3 or more factors), and note that 1 is neither prime nor composite."
         },
         {
           "id": "multiples-of-numbers",
@@ -473,7 +473,7 @@
             "tag": "Today's Adventure",
             "lessonId": "multiples-of-numbers",
             "title": "Multiples of numbers",
-            "subtitle": "Learn all about Multiples of numbers in this exciting lesson!",
+            "subtitle": "Skip-count like a Pattern Detective to list multiples and prepare for LCM!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/multiples-of-numbers/",
             "visualizerKey": "place-value",
@@ -487,7 +487,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Multiples of numbers."
+          "aiContext": "The student is learning multiples of whole numbers in Grade 4 Singapore Math (skip-counting products: n x 1, n x 2, n x 3, ...). Clearly distinguish multiples (infinite list, always >= the number) from factors (finite list, always <= the number). Use the Pattern Detective mindset to spot recurring last-digit patterns and prepare students to compare lists of multiples when finding the LCM (Least Common Multiple)."
         },
         {
           "id": "common-factors-and-common-multiples",
@@ -503,7 +503,7 @@
             "tag": "Today's Adventure",
             "lessonId": "common-factors-and-common-multiples",
             "title": "Common factors and common multiples",
-            "subtitle": "Learn all about Common factors and common multiples in this exciting lesson!",
+            "subtitle": "Compare Factor Rainbows and find the LCM to solve sharing and timing puzzles!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://common-factors-and-multiples.vercel.app/",
             "visualizerKey": "place-value",
@@ -517,7 +517,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Common factors and common multiples."
+          "aiContext": "The student is learning common factors (including Greatest Common Factor) and common multiples (including Least Common Multiple, LCM) in Grade 4 Singapore Math. Use Factor Rainbows to list all factors cleanly and highlight shared factors, noting that distinct Prime Numbers share only 1 as a common factor. Compare ordered lists of multiples to find the LCM (the smallest positive multiple shared by both numbers), and connect common factors to equal-grouping problems and LCM to repeating events lining up together."
         }
       ]
     },
@@ -541,7 +541,7 @@
             "tag": "Today's Adventure",
             "lessonId": "mixed-numbers-and-improper-fractions",
             "title": "Mixed numbers and improper fractions",
-            "subtitle": "Learn all about Mixed numbers and improper fractions in this exciting lesson!",
+            "subtitle": "Visit The Fraction Bakery to explore mixed numbers and improper fractions!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://mixed-number-and-improper-fractions.vercel.app/",
             "visualizerKey": "place-value",
@@ -555,7 +555,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Mixed numbers and improper fractions."
+          "aiContext": "The student is learning mixed numbers (whole number + proper fraction) and improper fractions (numerator >= denominator) in Grade 4 Singapore Math. Use The Fraction Bakery metaphor: every whole cake or pizza is cut into equal slices (denominator = slices per cake). A mixed number counts full boxes of whole cakes plus leftover slices (e.g., 2 1/4), while an improper fraction counts all individual slices together (e.g., 9/4). Emphasize that 1 whole = d/d slices (e.g., 4/4) and use number lines and bar models to show both forms name the exact same amount."
         },
         {
           "id": "improper-fractions-to-mixed-numbers",
@@ -571,7 +571,7 @@
             "tag": "Today's Adventure",
             "lessonId": "improper-fractions-to-mixed-numbers",
             "title": "Improper fractions → Mixed numbers",
-            "subtitle": "Learn all about converting improper fractions to mixed numbers in this exciting lesson!",
+            "subtitle": "Pack full cake boxes at The Fraction Bakery to make mixed numbers!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/improper-frac-to-mixed-numbers/",
             "visualizerKey": "place-value",
@@ -585,7 +585,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about converting improper fractions to mixed numbers."
+          "aiContext": "The student is learning to convert improper fractions to mixed numbers in Grade 4 Singapore Math. Use The Fraction Bakery metaphor: pack a pile of single slices (numerator) into full cake boxes of size equal to the denominator (division quotient = number of whole cakes), and place any leftover slices over the same denominator as the proper fraction (e.g., 11/4 = 2 full cakes with 3/4 left over = 2 3/4). Check for exact wholes (e.g., 8/4 = 2) and simplify fractional parts to lowest terms when possible."
         },
         {
           "id": "mixed-numbers-to-improper-fractions",
@@ -601,7 +601,7 @@
             "tag": "Today's Adventure",
             "lessonId": "mixed-numbers-to-improper-fractions",
             "title": "Mixed numbers → Improper fractions",
-            "subtitle": "Learn all about converting mixed numbers to improper fractions in this exciting lesson!",
+            "subtitle": "Unbox full cakes at The Fraction Bakery to form improper fractions!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://mixed-number-and-improper-fractions.vercel.app/",
             "visualizerKey": "place-value",
@@ -615,15 +615,15 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about converting mixed numbers to improper fractions."
+          "aiContext": "The student is learning to convert mixed numbers to improper fractions in Grade 4 Singapore Math. Use The Fraction Bakery metaphor: unbox each full cake and slice it into equal pieces matching the denominator, then count every slice together (e.g., 2 3/4 -> 2 cakes x 4 slices = 8 slices, plus 3 leftover slices = 11/4). Link this visual reasoning directly to the shortcut (whole x denominator + numerator, over the same denominator)."
         }
       ]
     },
     {
       "id": "chap_7",
       "chapterNumber": 7,
-      "title": "Chapter 7 : Decimals",
-      "topicsCount": 3,
+      "title": "Chapter 7 : Decimals & Money",
+      "topicsCount": 4,
       "topics": [
         {
           "id": "decimals-up-to-2-decimal-places",
@@ -639,7 +639,7 @@
             "tag": "Today's Adventure",
             "lessonId": "decimals-up-to-2-decimal-places",
             "title": "Decimals up to 2 decimal places",
-            "subtitle": "Learn all about Decimals up to 2 decimal places in this exciting lesson!",
+            "subtitle": "Cross the Decimal Wall to read, write, and compare decimals to 2 places!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/decimals-uo-to-2-places/",
             "visualizerKey": "place-value",
@@ -653,7 +653,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Decimals up to 2 decimal places."
+          "aiContext": "The student is learning decimals up to 2 decimal places (ones, tenths, hundredths) in Grade 4 Singapore Math. Use the Decimal Wall metaphor: the decimal point is a solid wall separating whole numbers on the left from fractional parts on the right (tenths and hundredths). Reinforce Base-10 scaling across the Decimal Wall (each step right is 10x smaller; each step left is 10x larger). Coach reading decimals correctly (e.g., 3.45 as \"three and forty-five hundredths\" or \"three point four five\"), lining up the Decimal Wall to compare, and understanding that trailing zeros do not change value (0.4 = 0.40)."
         },
         {
           "id": "tenths-and-hundredths",
@@ -669,7 +669,7 @@
             "tag": "Today's Adventure",
             "lessonId": "tenths-and-hundredths",
             "title": "Tenths and hundredths",
-            "subtitle": "Learn all about Tenths and hundredths in this exciting lesson!",
+            "subtitle": "Zoom into tenths and hundredths past the Decimal Wall using Base-10 scaling!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://tens-and-hundredths-for-grade-4.vercel.app/",
             "visualizerKey": "place-value",
@@ -683,7 +683,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Tenths and hundredths."
+          "aiContext": "The student is learning tenths (1/10 = 0.1) and hundredths (1/100 = 0.01) in Grade 4 Singapore Math. Use the Decimal Wall and Base-10 scaling on 10-part and 100-part grids: 1 whole breaks into 10 tenths, and 1 tenth breaks into 10 hundredths (10 hundredths = 1 tenth; 100 hundredths = 1 whole). Address common misconceptions such as thinking 0.12 > 0.2 (since 0.2 = 0.20 = 20 hundredths > 12 hundredths) and dropping placeholder zeros (0.05 = 5 hundredths, not 5 tenths)."
         },
         {
           "id": "convert-fractions-decimals",
@@ -699,7 +699,7 @@
             "tag": "Today's Adventure",
             "lessonId": "convert-fractions-decimals",
             "title": "Convert fractions ↔ decimals",
-            "subtitle": "Learn all about converting fractions and decimals in this exciting lesson!",
+            "subtitle": "Convert fractions and decimals smoothly with tenths, hundredths, and Base-10 scaling!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/decimals-uo-to-2-places/",
             "visualizerKey": "place-value",
@@ -713,45 +713,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about converting fractions and decimals."
-        }
-      ]
-    },
-    {
-      "id": "chap_8",
-      "chapterNumber": 8,
-      "title": "Chapter 8 : Measurement",
-      "topicsCount": 5,
-      "topics": [
-        {
-          "id": "time",
-          "title": "Time",
-          "status": "completed",
-          "icon": "star",
-          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/time-grade-1/",
-          "estimatedTime": "13 mins",
-          "difficulty": "Beginner",
-          "xpReward": 73,
-          "gemsReward": 3,
-          "heroSlide": {
-            "tag": "Today's Adventure",
-            "lessonId": "time",
-            "title": "Time",
-            "subtitle": "Learn all about Time in this exciting lesson!",
-            "ctaText": "Start Learning →",
-            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/time-grade-1/",
-            "visualizerKey": "place-value",
-            "visualizerData": {
-              "number": 123
-            }
-          },
-          "actionCards": {
-            "architecture": "https://d423jcr86hgq5.cloudfront.net/time-grade-1/",
-            "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-            "edunotes": "/student/lesson/edunotes",
-            "practice": "/student/quiz/practice-1"
-          },
-          "aiContext": "The student is currently learning about Time."
+          "aiContext": "The student is learning to convert between fractions/mixed numbers and decimals up to 2 decimal places in Grade 4 Singapore Math. Map denominators of 10 and 100 straight into the tenths and hundredths columns beyond the Decimal Wall (e.g., 3/10 = 0.3, 7/100 = 0.07). Use Base-10 scaling to convert benchmark fractions (1/2 = 5/10 = 0.5, 1/4 = 25/100 = 0.25, 3/4 = 75/100 = 0.75, 1/5 = 2/10 = 0.2) and convert decimals back to fractions in simplest form (e.g., 0.40 = 40/100 = 2/5)."
         },
         {
           "id": "money",
@@ -767,7 +729,7 @@
             "tag": "Today's Adventure",
             "lessonId": "money",
             "title": "Money",
-            "subtitle": "Learn all about Money in this exciting lesson!",
+            "subtitle": "Keep dollars and cents aligned at the Decimal Wall using tenths and hundredths!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://intellia-money-grade-4.vercel.app/",
             "visualizerKey": "place-value",
@@ -781,7 +743,45 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Money."
+          "aiContext": "The student is learning Grade 4 Singapore Math money concepts with dollars and cents written as decimals up to 2 decimal places. Connect money directly to the Decimal Wall: whole dollars stand on the left of the wall, while cents stand on the right as tenths (10-cent dimes) and hundredths (1-cent cents) using Base-10 scaling (100 cents = $1.00, so $0.05 = 5 cents, not 50 cents). Coach aligning the Decimal Wall when adding or subtracting prices, converting between dollars and cents, and using counting-up (Jump Line) strategies to compute change in multi-step shopping problems."
+        }
+      ]
+    },
+    {
+      "id": "chap_8",
+      "chapterNumber": 8,
+      "title": "Chapter 8 : Measurement & Time",
+      "topicsCount": 4,
+      "topics": [
+        {
+          "id": "time",
+          "title": "Time",
+          "status": "completed",
+          "icon": "star",
+          "vercelLink": "https://d423jcr86hgq5.cloudfront.net/time-grade-1/",
+          "estimatedTime": "13 mins",
+          "difficulty": "Beginner",
+          "xpReward": 73,
+          "gemsReward": 3,
+          "heroSlide": {
+            "tag": "Today's Adventure",
+            "lessonId": "time",
+            "title": "Time",
+            "subtitle": "Use the Base-60 rule, 12/24-hour clocks, and the Timeline Hopper across midnight!",
+            "ctaText": "Start Learning →",
+            "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/time-grade-1/",
+            "visualizerKey": "place-value",
+            "visualizerData": {
+              "number": 123
+            }
+          },
+          "actionCards": {
+            "architecture": "https://d423jcr86hgq5.cloudfront.net/time-grade-1/",
+            "video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "edunotes": "/student/lesson/edunotes",
+            "practice": "/student/quiz/practice-1"
+          },
+          "aiContext": "The student is learning Grade 4 Singapore Math time concepts: 12-hour vs. 24-hour clock conversions, elapsed time, and finding start/end times. Emphasize the Base-60 rule (1 hour = 60 minutes, 1 minute = 60 seconds — never regroup at 100 as in Base-10!). Explain 12/24-hour clock format (a.m./p.m. vs. four-digit 24-hour time from 0000 to 2359, no colon; e.g., 3:15 p.m. = 1515, 12:00 a.m. = 0000). Use the Timeline Hopper metaphor on an open timeline to make friendly hops to the next whole hour; when crossing midnight, hop to 2400 first, record the hours/minutes before midnight, then continue hopping from 0000 into the next day."
         },
         {
           "id": "length-mass-volume",
@@ -797,7 +797,7 @@
             "tag": "Today's Adventure",
             "lessonId": "length-mass-volume",
             "title": "Length, Mass, Volume",
-            "subtitle": "Learn all about Length, Mass, Volume in this exciting lesson!",
+            "subtitle": "Convert metric length, mass, and volume units using Base-10 scaling!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://measurement-length-mass-volume.vercel.app/",
             "visualizerKey": "place-value",
@@ -811,7 +811,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Length, Mass, Volume."
+          "aiContext": "The student is learning metric length (km, m, cm, mm), mass (kg, g), and volume/capacity (L, mL) in Grade 4 Singapore Math. Reinforce Base-10 scaling conversions (1 km = 1,000 m, 1 m = 100 cm, 1 cm = 10 mm, 1 kg = 1,000 g, 1 L = 1,000 mL) and contrast them with the Base-60 rule used for time. Coach converting compound units to single units (e.g., 2 kg 350 g = 2,350 g) and drawing bar models for comparison and sharing word problems."
         },
         {
           "id": "area-and-perimeter",
@@ -827,7 +827,7 @@
             "tag": "Today's Adventure",
             "lessonId": "area-and-perimeter",
             "title": "Area and Perimeter",
-            "subtitle": "Learn all about Area and Perimeter in this exciting lesson!",
+            "subtitle": "Trace the outside for perimeter and fill inside with squares for area!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/area-and-perimeter/",
             "visualizerKey": "place-value",
@@ -841,7 +841,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Area and Perimeter."
+          "aiContext": "The student is learning area and perimeter of squares, rectangles, and composite rectilinear shapes in Grade 4 Singapore Math. Keep perimeter (total distance around the outside, linear units like cm or m) distinct from area (space covered inside, square units like cm² or m²). Connect Area = length x width to the Area Model, and coach decomposing L-shaped or composite figures into non-overlapping rectangles (or subtracting cutouts) and deducing missing side lengths before calculating."
         },
         {
           "id": "measurement-test-series",
@@ -857,7 +857,7 @@
             "tag": "Today's Adventure",
             "lessonId": "measurement-test-series",
             "title": "Measurement Test Series",
-            "subtitle": "Test your skills in Measurement!",
+            "subtitle": "Review the Base-60 rule, 12/24-hour clocks, Timeline Hopper, and metric scaling!",
             "ctaText": "Start Test →",
             "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/area-and-perimeter/",
             "visualizerKey": "place-value",
@@ -871,14 +871,14 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is taking the Measurement Test Series."
+          "aiContext": "The student is taking the Measurement & Time Test Series reviewing Grade 4 Singapore Math skills: the Base-60 rule, 12/24-hour clock conversions, Timeline Hopper elapsed-time jumps (including jumping to 2400 across midnight), metric length/mass/volume conversions with Base-10 scaling, and area/perimeter of rectangles and composite shapes. Offer scaffolded hints without giving away final answers outright, and remind students to double-check units and avoid confusing Base-60 time with Base-10 metric conversions."
         }
       ]
     },
     {
       "id": "chap_9",
       "chapterNumber": 9,
-      "title": "Chapter 9 : Geometry",
+      "title": "Chapter 9 : Geometry & Symmetry",
       "topicsCount": 4,
       "topics": [
         {
@@ -895,7 +895,7 @@
             "tag": "Today's Adventure",
             "lessonId": "lines",
             "title": "Lines",
-            "subtitle": "Learn all about Lines in this exciting lesson!",
+            "subtitle": "Identify and draw parallel vs. perpendicular lines in grids and shapes!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://line-quest.vercel.app",
             "visualizerKey": "place-value",
@@ -909,7 +909,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Lines."
+          "aiContext": "The student is learning parallel vs. perpendicular lines in Grade 4 Singapore Math. Explain that parallel lines stay the exact same distance apart and never meet (like train tracks), whereas perpendicular lines intersect at an exact 90° right angle (forming a square corner, marked with a small square symbol). Coach students to test lines using a set square or grid coordinates even when lines are tilted, and to spot parallel/perpendicular pairs inside polygons."
         },
         {
           "id": "angles",
@@ -925,7 +925,7 @@
             "tag": "Today's Adventure",
             "lessonId": "angles",
             "title": "Angles",
-            "subtitle": "Learn all about Angles in this exciting lesson!",
+            "subtitle": "Classify acute, right, and obtuse angles and connect them to turns!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://grade4-angles.vercel.app/",
             "visualizerKey": "place-value",
@@ -939,7 +939,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Angles."
+          "aiContext": "The student is learning angles and turns in Grade 4 Singapore Math. Define and contrast acute, right, and obtuse angles clearly: right angle = exactly 90° (square corner), acute angle = less than 90° (sharper/narrower than a right angle), obtuse angle = greater than 90° and less than 180° (wider than a right angle). Connect angles to quarter-turns (90°), half-turns (180°), three-quarter turns (270°), full turns (360°), and compass directions, and remind students to read the correct protractor scale starting from 0°."
         },
         {
           "id": "shapes",
@@ -955,7 +955,7 @@
             "tag": "Today's Adventure",
             "lessonId": "shapes",
             "title": "Shapes",
-            "subtitle": "Learn all about Shapes in this exciting lesson!",
+            "subtitle": "Classify squares, rectangles, and polygons using lines and angles!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/geometry-shapes/",
             "visualizerKey": "place-value",
@@ -969,7 +969,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Shapes."
+          "aiContext": "The student is learning properties of 2D shapes in Grade 4 Singapore Math — focusing on squares, rectangles, quadrilaterals, and triangles. Analyze shapes using side lengths, parallel vs. perpendicular lines, and acute/right/obtuse angles (e.g., a square has 4 equal sides and 4 right angles; a rectangle has opposite sides equal and parallel with 4 right angles). Coach finding unknown side lengths and identifying shapes even when rotated."
         },
         {
           "id": "symmetry",
@@ -985,7 +985,7 @@
             "tag": "Today's Adventure",
             "lessonId": "symmetry",
             "title": "Symmetry",
-            "subtitle": "Learn all about Symmetry in this exciting lesson!",
+            "subtitle": "Use the fold test to find lines of symmetry and finish mirror shapes!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://symmetry-plum.vercel.app/",
             "visualizerKey": "place-value",
@@ -999,7 +999,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Symmetry."
+          "aiContext": "The student is learning symmetry in Grade 4 Singapore Math: identifying symmetric figures, counting lines of symmetry, and completing mirror images across horizontal, vertical, or diagonal lines. Use the fold test & line of symmetry metaphor: fold the shape along the candidate line — it is a true line of symmetry only if both halves match edge-for-edge and corner-for-corner with zero overhang. Highlight classic misconceptions (e.g., a rectangle's diagonal splits it into matching triangles but fails the fold test, so it is not a line of symmetry; a square has 4 lines of symmetry)."
         }
       ]
     },
@@ -1023,7 +1023,7 @@
             "tag": "Today's Adventure",
             "lessonId": "tables-and-charts",
             "title": "Tables and charts",
-            "subtitle": "Learn all about Tables and charts in this exciting lesson!",
+            "subtitle": "Sort data accurately using tally marks and frequency tables!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://data-detectives-tables-charts.vercel.app/",
             "visualizerKey": "place-value",
@@ -1037,7 +1037,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Tables and charts."
+          "aiContext": "The student is learning to collect, organize, and interpret data in Grade 4 Singapore Math using tally marks and frequency tables (including two-way tables). Teach tally marks bundled in groups of five (four vertical strokes with one diagonal slash across the fifth) for fast, accurate counting by 5s, then translating tallies into totals inside frequency tables. Emphasize verifying row/column totals and answering comparison questions (\"how many more?\", most/least frequent)."
         },
         {
           "id": "bar-graphs",
@@ -1053,7 +1053,7 @@
             "tag": "Today's Adventure",
             "lessonId": "bar-graphs",
             "title": "Bar graphs",
-            "subtitle": "Learn all about Bar graphs in this exciting lesson!",
+            "subtitle": "Read and build bar charts that always start at 0 with equal scales!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://data-quest-seven.vercel.app",
             "visualizerKey": "place-value",
@@ -1067,7 +1067,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Bar graphs."
+          "aiContext": "The student is learning to read, build, and interpret horizontal and vertical bar graphs (bar charts) in Grade 4 Singapore Math. Stress the rule that bar charts must start at 0 and use even scale intervals (e.g., 2, 5, 10, 20, or 50 per unit) so bar lengths represent quantities accurately and fairly. Coach reading values that fall between labeled grid ticks, checking titles and axis labels, and solving multi-step sum/difference questions from the graph."
         },
         {
           "id": "line-graphs",
@@ -1083,7 +1083,7 @@
             "tag": "Today's Adventure",
             "lessonId": "line-graphs",
             "title": "Line graphs",
-            "subtitle": "Learn all about Line graphs in this exciting lesson!",
+            "subtitle": "Track trends over time by reading and plotting points on line graphs!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/line-graphs/",
             "visualizerKey": "place-value",
@@ -1097,7 +1097,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Line graphs."
+          "aiContext": "The student is learning to read, plot, and interpret line graphs in Grade 4 Singapore Math. Use the core idea of line graphs (trends over time): each plotted point records a measurement at a specific time, and straight line segments connect points to show increases (upward slope), decreases (downward slope), or no change (flat horizontal segment), while steepness shows the rate of change. Contrast line graphs (continuous trends over time) with bar charts (separate categories) and coach reading intermediate points accurately."
         },
         {
           "id": "pie-charts",
@@ -1113,7 +1113,7 @@
             "tag": "Today's Adventure",
             "lessonId": "pie-charts",
             "title": "Pie charts",
-            "subtitle": "Learn all about Pie charts in this exciting lesson!",
+            "subtitle": "Read pie charts using halves and quarters of 100%!",
             "ctaText": "Start Learning →",
             "ctaUrl": "https://d423jcr86hgq5.cloudfront.net/Grade4-pie-chart/",
             "visualizerKey": "place-value",
@@ -1127,7 +1127,7 @@
             "edunotes": "/student/lesson/edunotes",
             "practice": "/student/quiz/practice-1"
           },
-          "aiContext": "The student is currently learning about Pie charts."
+          "aiContext": "The student is learning to read and interpret pie charts as parts of a whole (100% or the total group count) in Grade 4 Singapore Math. Anchor reasoning in pie charts (halves/quarters of 100%): the whole circle = 100%, one half (1/2) = 50% (straight line across the center), one quarter (1/4) = 25% (a 90° right-angle slice), and three quarters (3/4) = 75%. Coach finding missing slices by subtracting known parts from the whole, connecting percentages/fractions to real counts (e.g., 25% of 80 = 20), and never guessing raw numbers without knowing the total."
         }
       ]
     }
