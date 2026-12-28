@@ -24,9 +24,11 @@ const MIN_TIMEOUT_MS = 1_000;
 const MAX_TIMEOUT_MS = 35_000;
 const MIN_SECRET_LENGTH = 32;
 const MAX_RESPONSE_BYTES = 256 * 1024;
+const MAX_AI_CONTEXT_CHARS = 1_500;
 const PYTHON_TUTOR_PATH = "/v1/tutor/ask";
 const SUBJECT_FILTER_RE = /^[a-z][a-z0-9_-]{1,63}$/;
 const GRADE_ID_RE = /^grade([1-9]|1[0-2])$/;
+const CONTROL_CHAR_RE = /[\x00-\x08\x0a-\x1f\x7f]/;
 
 export const HEADER_INTERNAL_TIMESTAMP = "X-Internal-Timestamp";
 export const HEADER_INTERNAL_NONCE = "X-Internal-Nonce";
@@ -75,6 +77,7 @@ export interface AskPythonTutorInput {
   question: string;
   verifiedGrade: string;
   subject?: string;
+  aiContext?: string;
   conversationHistory?: VerifiedHistoryTurn[];
 }
 
@@ -433,6 +436,18 @@ export async function askPythonTutor(input: AskPythonTutorInput): Promise<Python
     validatedSubject = normalizedSubj;
   }
 
+  let validatedAiContext: string | undefined;
+  if (input.aiContext !== undefined) {
+    if (typeof input.aiContext !== "string" || CONTROL_CHAR_RE.test(input.aiContext)) {
+      throw new PythonTutorError("Invalid lesson aiContext provided.", "invalid-request", 400, requestId);
+    }
+    const normalizedAiContext = input.aiContext.trim();
+    if (!normalizedAiContext || normalizedAiContext.length > MAX_AI_CONTEXT_CHARS) {
+      throw new PythonTutorError("Lesson aiContext length failed validation.", "invalid-request", 400, requestId);
+    }
+    validatedAiContext = normalizedAiContext;
+  }
+
   let validatedHistory: VerifiedHistoryTurn[] | undefined;
   if (input.conversationHistory && input.conversationHistory.length > 0) {
     const histResult = ConversationHistorySchema.safeParse(input.conversationHistory);
@@ -452,6 +467,7 @@ export async function askPythonTutor(input: AskPythonTutorInput): Promise<Python
     question: string;
     verified_selected_grade: number;
     subject?: string;
+    ai_context?: string;
     conversation_history?: VerifiedHistoryTurn[];
   } = {
     request_id: requestId,
@@ -460,6 +476,9 @@ export async function askPythonTutor(input: AskPythonTutorInput): Promise<Python
   };
   if (validatedSubject) {
     outgoingPayload.subject = validatedSubject;
+  }
+  if (validatedAiContext) {
+    outgoingPayload.ai_context = validatedAiContext;
   }
   if (validatedHistory && validatedHistory.length > 0) {
     outgoingPayload.conversation_history = validatedHistory;
